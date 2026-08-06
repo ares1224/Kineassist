@@ -1,0 +1,45 @@
+# Node
+node_modules/
+.next/
+out/
+apps/web/.env*.local
+npm-debug.log*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+apps/api/.pytest_cache/
+apps/api/*.egg-info/
+apps/api/htmlcov/
+.coverage
+
+# Env
+.env
+.env.local
+!.env.example
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Claude Code local session settings (machine-specific, not shared)
+.claude/settings.local.json
+
+# Docker volumes / data
+pgdata/
+storage/uploads/*
+!storage/uploads/.gitkeep
+
+# PostgreSQL portable local (setup sans Docker, voir README)
+.tools/
+
+# Test artifacts
+playwright-report/
+test-results/
+apps/web/coverage/

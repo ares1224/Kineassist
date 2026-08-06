@@ -1,0 +1,31 @@
+export const SPECIALTIES: { value: string; label: string }[] = [
+  { value: "musculosquelettique", label: "Musculosquelettique" },
+  { value: "traumatologie", label: "Traumatologie" },
+  { value: "orthopedie", label: "Orthopédie" },
+  { value: "rhumatologie", label: "Rhumatologie" },
+  { value: "neurologie", label: "Neurologie" },
+  { value: "pediatrie", label: "Pédiatrie" },
+  { value: "geriatrie", label: "Gériatrie" },
+  { value: "sport", label: "Kinésithérapie du sport" },
+  { value: "cardiorespiratoire", label: "Cardiorespiratoire" },
+  { value: "reanimation", label: "Réanimation / soins intensifs" },
+  { value: "vestibulaire", label: "Vestibulaire" },
+  { value: "maxillo_faciale", label: "Maxillo-faciale" },
+  { value: "pelvi_perineologie", label: "Pelvi-périnéologie" },
+  { value: "oncologie", label: "Oncologie" },
+  { value: "lymphologie", label: "Lymphologie" },
+  { value: "brulologie", label: "Brûlologie" },
+  { value: "amputation_appareillage", label: "Amputations et appareillage" },
+  { value: "douleur_persistante", label: "Douleur persistante" },
+  { value: "reeducation_main", label: "Rééducation de la main" },
+  { value: "sante_travail", label: "Santé au travail" },
+  { value: "readaptation_fonctionnelle", label: "Réadaptation fonctionnelle" },
+];
+
+export const EVIDENCE_LEVELS: { value: string; label: string }[] = [
+  { value: "high", label: "Élevé (revues systématiques, RCT robustes)" },
+  { value: "moderate", label: "Modéré" },
+  { value: "low", label: "Faible" },
+  { value: "expert_opinion", label: "Avis d'expert" },
+  { value: "unknown", label: "Non précisé" },
+];

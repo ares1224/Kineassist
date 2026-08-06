@@ -1,0 +1,115 @@
+"""Fusion des résultats de recherche hybride, reranking et sélection (section 9).
+
+Combine recherche lexicale et recherche vectorielle par Reciprocal Rank
+Fusion (RRF), puis applique un reranker (abstraction pluggable, mock par
+défaut) pour ne conserver qu'un petit nombre de passages fortement
+pertinents, conformément à la règle « ne pas transmettre au LLM une
+quantité excessive de contexte ».
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+_STOPWORDS_FR = {
+    "le", "la", "les", "de", "des", "du", "un", "une", "et", "en", "à", "au", "aux",
+    "est", "sont", "que", "qui", "pour", "dans", "sur", "par", "avec", "sans", "ou",
+    "se", "ce", "ces", "son", "sa", "ses", "d", "l", "s", "on", "il", "elle", "être",
+    "avoir", "plus", "moins", "peut", "peuvent", "cette", "ces", "leur", "leurs",
+}
+
+_WORD_RE = re.compile(r"[a-zàâçéèêëîïôûùüÿñæœ]+", re.IGNORECASE)
+
+
+def significant_words(text: str) -> set[str]:
+    words = {w.lower() for w in _WORD_RE.findall(text)}
+    return {w for w in words if w not in _STOPWORDS_FR and len(w) > 2}
+
+
+@dataclass
+class RetrievedChunk:
+    chunk_id: str
+    document_id: str
+    document_title: str
+    content: str
+    section_title: str | None = None
+    page_number: int | None = None
+    organization: str | None = None
+    year: int | None = None
+    official_url: str | None = None
+    lexical_rank: int | None = None
+    vector_rank: int | None = None
+    lexical_score: float = 0.0
+    vector_score: float = 0.0
+    fused_score: float = 0.0
+    rerank_score: float = 0.0
+    metadata: dict = field(default_factory=dict)
+
+
+def reciprocal_rank_fusion(
+    lexical_ranked_ids: list[str],
+    vector_ranked_ids: list[str],
+    k: int = 60,
+) -> dict[str, float]:
+    """Retourne un score fusionné par identifiant de chunk (plus haut = meilleur)."""
+    scores: dict[str, float] = {}
+    for rank, chunk_id in enumerate(lexical_ranked_ids):
+        scores[chunk_id] = scores.get(chunk_id, 0.0) + 1.0 / (k + rank + 1)
+    for rank, chunk_id in enumerate(vector_ranked_ids):
+        scores[chunk_id] = scores.get(chunk_id, 0.0) + 1.0 / (k + rank + 1)
+    return scores
+
+
+class Reranker:
+    def score(self, query: str, chunks: list[RetrievedChunk]) -> list[RetrievedChunk]:
+        raise NotImplementedError
+
+
+class MockReranker(Reranker):
+    """Reranker déterministe par recouvrement lexical (score de Jaccard pondéré).
+
+    Clairement identifié comme mock : suffisant pour ordonner des candidats
+    de façon reproductible en développement/test. À remplacer par un vrai
+    cross-encoder (ex: bge-reranker, Cohere Rerank) en implémentant `Reranker`.
+    """
+
+    def score(self, query: str, chunks: list[RetrievedChunk]) -> list[RetrievedChunk]:
+        query_words = significant_words(query)
+        for chunk in chunks:
+            chunk_words = significant_words(chunk.content)
+            if not query_words or not chunk_words:
+                chunk.rerank_score = 0.0
+                continue
+            overlap = query_words & chunk_words
+            jaccard = len(overlap) / len(query_words | chunk_words)
+            coverage = len(overlap) / len(query_words)
+            chunk.rerank_score = round(0.4 * jaccard + 0.6 * coverage, 4)
+        return sorted(chunks, key=lambda c: c.rerank_score, reverse=True)
+
+
+def get_reranker() -> Reranker:
+    return MockReranker()
+
+
+@dataclass
+class SelectionResult:
+    selected: list[RetrievedChunk]
+    abstain: bool
+    reason: str | None = None
+
+
+def select_top_passages(
+    reranked_chunks: list[RetrievedChunk],
+    max_passages: int = 5,
+    min_rerank_score: float = 0.12,
+) -> SelectionResult:
+    """Sélectionne les passages à transmettre au LLM, ou décide l'abstention.
+
+    L'abstention est préférée à une réponse spéculative (section 11) :
+    si aucun passage ne franchit le seuil minimal de pertinence, on abstient.
+    """
+    strong = [c for c in reranked_chunks if c.rerank_score >= min_rerank_score]
+    if not strong:
+        return SelectionResult(selected=[], abstain=True, reason="no_relevant_passage")
+    return SelectionResult(selected=strong[:max_passages], abstain=False)
