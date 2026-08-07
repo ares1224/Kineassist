@@ -13,6 +13,8 @@ l'étendre sans toucher au reste du pipeline (voir `app/taxonomy/classify.py`).
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from app.taxonomy.models import TaxonomyCategory, TaxonomyTerm
 
 SUBSPECIALTY = "vestibular"
@@ -211,8 +213,86 @@ VESTIBULAR_TERMS: list[TaxonomyTerm] = [
 # Pathologies utilisées pour le tableau de couverture (section 30) —
 # regroupement volontairement plus large que la liste complète ci-dessus.
 COVERAGE_TOPICS: tuple[str, ...] = (
-    "vppb_posterior", "vppb_horizontal", "uvh", "bvh", "vestibular_neuritis",
-    "menieres_disease", "vestibular_migraine", "pppd", "central_vestibular",
-    "post_concussion_vestibular", "geriatric_vestibular", "pediatric_vestibular",
-    "multifactorial_balance",
+    "vppb_posterior", "vppb_horizontal", "vppb_anterior", "uvh", "bvh", "vestibular_neuritis",
+    "acute_vestibular_syndrome", "vestibular_migraine", "pppd", "menieres_disease",
+    "presbyvestibulopathy", "post_concussion_vestibular", "central_vestibular",
+    "vestibular_rehab_general",
 )
+
+# --- Métadonnées vestibulaires dérivées (section 21) ---
+#
+# Dérivées UNIQUEMENT des identifiants de termes taxonomiques déjà trouvés
+# par correspondance de mots-clés (`classify_document`) : jamais du LLM,
+# jamais inventées. Un champ reste `None` plutôt que d'être deviné
+# (section 21/38 : "ne jamais inventer une valeur").
+
+_CENTRAL_TERM_IDS = frozenset({
+    "central_vestibular", "cerebellar_disorders", "posterior_circulation_stroke",
+    "ms_vestibular", "parkinson_balance", "ataxia", "oculomotor_disorders",
+})
+
+_PERIPHERAL_TERM_IDS = frozenset({
+    "vppb_posterior", "vppb_horizontal", "vppb_anterior", "vppb_general",
+    "canalolithiasis", "cupulolithiasis", "uvh", "bvh", "vestibular_neuritis",
+    "labyrinthitis", "menieres_disease", "sscd", "perilymphatic_fistula",
+    "vestibular_schwannoma", "ototoxicity", "presbyvestibulopathy",
+})
+
+_CANAL_BY_TERM_ID = {
+    "vppb_posterior": "posterior",
+    "vppb_horizontal": "horizontal",
+    "vppb_anterior": "anterior",
+}
+
+_BPPV_MECHANISM_BY_TERM_ID = {
+    "canalolithiasis": "canalolithiasis",
+    "cupulolithiasis": "cupulolithiasis",
+}
+
+
+@dataclass(frozen=True)
+class VestibularMetadata:
+    """Champs de classification fine (`section 21`) — tous optionnels,
+    jamais renseignés par supposition. Utilisée uniquement quand
+    `ClassificationResult.specialty == "vestibular"` (voir
+    `app.services.ingestion`)."""
+
+    vestibular_category: str | None = None
+    peripheral_or_central: str | None = None
+    affected_canal: str | None = None
+    bppv_mechanism: str | None = None
+    red_flag_category: str | None = None
+
+
+def derive_vestibular_metadata(
+    matched_term_ids: tuple[str, ...], matched_red_flags: tuple[str, ...]
+) -> VestibularMetadata:
+    matched = set(matched_term_ids)
+
+    vestibular_category: str | None = None
+    for term in VESTIBULAR_TERMS:
+        if term.id in matched:
+            vestibular_category = term.category.value
+            break
+
+    peripheral_or_central: str | None = None
+    if matched & _CENTRAL_TERM_IDS:
+        peripheral_or_central = "central"
+    elif matched & _PERIPHERAL_TERM_IDS:
+        peripheral_or_central = "peripheral"
+
+    affected_canal = next(
+        (canal for term_id, canal in _CANAL_BY_TERM_ID.items() if term_id in matched), None
+    )
+    bppv_mechanism = next(
+        (mech for term_id, mech in _BPPV_MECHANISM_BY_TERM_ID.items() if term_id in matched), None
+    )
+    red_flag_category = matched_red_flags[0] if matched_red_flags else None
+
+    return VestibularMetadata(
+        vestibular_category=vestibular_category,
+        peripheral_or_central=peripheral_or_central,
+        affected_canal=affected_canal,
+        bppv_mechanism=bppv_mechanism,
+        red_flag_category=red_flag_category,
+    )

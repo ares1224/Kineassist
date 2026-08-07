@@ -1,0 +1,55 @@
+# Drapeaux rouges vestibulaires (section 16) — collection dédiée, fondée
+# sur des guidelines/consensus/littérature neurologique-ORL reconnue.
+# Aucune règle de sécurité ne doit être créée à partir d'un article isolé
+# (section 16) : privilégier guideline/consensus/systematic review ici.
+specialty: vestibular
+queries:
+  - id: vestibular_red_flags_overview
+    title: "Signes d'alerte devant un vertige/déséquilibre"
+    objective: "Signes cliniques nécessitant une réorientation médicale urgente devant un tableau vestibulaire"
+    query: >-
+      (dizziness OR vertigo OR vestibular disorder)
+      AND (red flags OR warning signs OR emergency referral)
+    databases: [pubmed, europe_pmc]
+    publication_types: [guideline, systematic_review, consensus_statement]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: sudden_hearing_loss_vestibular
+    title: "Perte auditive soudaine associée à des vertiges"
+    objective: "Prise en charge et urgence relative d'une perte auditive brutale avec symptômes vestibulaires"
+    query: >-
+      (sudden sensorineural hearing loss)
+      AND (vertigo OR dizziness)
+      AND (guideline OR emergency)
+    databases: [pubmed, europe_pmc]
+    publication_types: [guideline, systematic_review]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: neurological_focal_signs_dizziness
+    title: "Déficits neurologiques focaux associés à un vertige"
+    objective: "Diplopie, dysarthrie, dysphagie, déficit moteur/sensitif, ataxie sévère comme signes d'alerte"
+    query: >-
+      (dizziness OR vertigo)
+      AND (diplopia OR dysarthria OR dysphagia OR focal neurological deficit OR ataxia)
+      AND (stroke OR emergency OR red flags)
+    databases: [pubmed, europe_pmc]
+    publication_types: [guideline, systematic_review]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: cervical_arterial_dissection_dizziness
+    title: "Dissection artérielle cervicale et vertige/céphalée"
+    objective: "Signes évocateurs d'une dissection vertébrale/carotidienne chez un patient présentant vertige et céphalée/cervicalgie inhabituelle"
+    query: >-
+      (cervical artery dissection OR vertebral artery dissection)
+      AND (dizziness OR vertigo OR headache OR neck pain)
+    databases: [pubmed, europe_pmc]
+    publication_types: [guideline, systematic_review, case_series]
+    priority: 1
+    frequency: weekly
+    active: true

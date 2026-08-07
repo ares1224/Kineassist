@@ -63,6 +63,19 @@ candidats peut prendre plusieurs dizaines de minutes — le fournisseur applique
 retry avec backoff sur 429 (`app/rag/embeddings.py`), aucune action manuelle n'est nécessaire,
 mais il faut s'attendre à une exécution lente sur un compte gratuit.
 
+## Tableau de couverture
+
+```bash
+python -m app.source_acquisition.coverage --specialty vestibular
+```
+
+Affiche, par sujet (VPPB par canal, hypofonction, PPPD, migraine vestibulaire, red flags...) :
+nombre de documents `validated`/`indexed`, candidats en attente de revue, documents rétractés
+exclus, répartition par type de preuve (guideline/revue systématique/RCT/étude diagnostique),
+année de la source la plus récente, et un score de couverture interne (0-100 %, jamais une
+évaluation clinique — formule documentée dans `app/source_acquisition/coverage.py`, comparant le
+nombre de documents validés à une cible indicative par sujet).
+
 ## Aucune indexation automatique
 
 Le CLI ne fait **jamais** passer un document à `validated`. Les candidats créés doivent être

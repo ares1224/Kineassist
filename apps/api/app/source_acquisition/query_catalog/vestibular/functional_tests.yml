@@ -1,0 +1,77 @@
+# Tests fonctionnels et questionnaires (section 18). Vérifier les licences
+# avant toute reproduction intégrale d'une échelle (section 18/38) — seuls
+# l'objectif, l'interprétation et les propriétés psychométriques sont
+# enregistrés lorsque le questionnaire lui-même est protégé.
+specialty: vestibular
+queries:
+  - id: dizziness_handicap_inventory
+    title: "Dizziness Handicap Inventory (DHI)"
+    objective: "Propriétés psychométriques et interprétation du DHI"
+    query: >-
+      (Dizziness Handicap Inventory)
+      AND (psychometric properties OR reliability OR validity OR minimal detectable change)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, validation_study]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: abc_scale_balance_confidence
+    title: "Activities-specific Balance Confidence Scale (ABC)"
+    objective: "Propriétés psychométriques de l'échelle ABC dans les troubles vestibulaires"
+    query: >-
+      (Activities-specific Balance Confidence Scale OR ABC scale)
+      AND (vestibular OR balance confidence)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, validation_study]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: functional_gait_dynamic_gait_index
+    title: "Functional Gait Assessment et Dynamic Gait Index"
+    objective: "Propriétés psychométriques et seuils cliniques de la FGA et du DGI dans les troubles vestibulaires"
+    query: >-
+      (Functional Gait Assessment OR Dynamic Gait Index)
+      AND (vestibular disorders OR balance)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, validation_study]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: mini_bestest_berg_balance
+    title: "Mini-BESTest et Berg Balance Scale"
+    objective: "Propriétés psychométriques dans la population vestibulaire"
+    query: >-
+      (Mini-BESTest OR Berg Balance Scale)
+      AND (vestibular disorders OR dizziness)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, validation_study]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: mctsib_tug_walk_tests
+    title: "mCTSIB, Timed Up and Go, tests de marche chronométrés"
+    objective: "Utilité clinique du mCTSIB, TUG, 10-Meter Walk Test et 6-Minute Walk Test en vestibulaire"
+    query: >-
+      (mCTSIB OR "Timed Up and Go" OR "10-Meter Walk Test" OR "6-Minute Walk Test")
+      AND (vestibular disorders OR balance)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, validation_study]
+    priority: 3
+    frequency: monthly
+    active: true
+
+  - id: dynamic_visual_acuity_motion_sensitivity
+    title: "Dynamic Visual Acuity et Motion Sensitivity Quotient"
+    objective: "Propriétés psychométriques et utilité clinique"
+    query: >-
+      (Dynamic Visual Acuity Test OR Motion Sensitivity Quotient)
+      AND (vestibular)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, validation_study]
+    priority: 3
+    frequency: monthly
+    active: true

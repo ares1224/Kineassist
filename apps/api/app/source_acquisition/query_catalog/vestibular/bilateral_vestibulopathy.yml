@@ -1,0 +1,26 @@
+# Vestibulopathie bilatérale (section 12).
+specialty: vestibular
+queries:
+  - id: bilateral_vestibulopathy_criteria
+    title: "Vestibulopathie bilatérale — critères diagnostiques Bárány Society"
+    objective: "Critères diagnostiques et bilan instrumental (vHIT, calorique, fauteuil rotatoire)"
+    query: >-
+      (bilateral vestibulopathy)
+      AND (diagnostic criteria OR Barany Society OR video head impulse test OR caloric test)
+    databases: [pubmed, europe_pmc]
+    publication_types: [consensus_statement, guideline]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: bilateral_vestibulopathy_rehabilitation
+    title: "Vestibulopathie bilatérale — rééducation et prévention des chutes"
+    objective: "Adaptation, substitution, équilibre et prévention des chutes dans la vestibulopathie bilatérale"
+    query: >-
+      (bilateral vestibulopathy OR bilateral vestibular hypofunction)
+      AND (rehabilitation OR balance training OR falls prevention)
+    databases: [pubmed, europe_pmc]
+    publication_types: [randomized_controlled_trial, systematic_review]
+    priority: 1
+    frequency: weekly
+    active: true

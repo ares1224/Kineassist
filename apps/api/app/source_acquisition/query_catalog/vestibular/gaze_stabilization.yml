@@ -1,0 +1,27 @@
+# Stabilisation du regard : adaptation du VOR (section 19).
+specialty: vestibular
+queries:
+  - id: vor_adaptation_exercises
+    title: "Exercices d'adaptation du VOR (x1, x2)"
+    objective: "Preuves sur les exercices de stabilisation du regard (VOR x1/x2), progression"
+    query: >-
+      ("vestibulo-ocular reflex" OR VOR)
+      AND (adaptation exercises OR gaze stabilization)
+      AND (randomized controlled trial OR systematic review)
+    databases: [pubmed, europe_pmc]
+    publication_types: [randomized_controlled_trial, systematic_review]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: gaze_stabilization_dosage_progression
+    title: "Dosage et progression de la stabilisation du regard"
+    objective: "Vitesse, distance de cible, durée, fréquence documentées pour les exercices de stabilisation du regard"
+    query: >-
+      (gaze stabilization exercises)
+      AND (dosage OR progression OR head velocity OR target distance)
+    databases: [pubmed, europe_pmc]
+    publication_types: [randomized_controlled_trial, systematic_review]
+    priority: 1
+    frequency: weekly
+    active: true

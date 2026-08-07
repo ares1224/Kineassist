@@ -1,0 +1,28 @@
+# Équilibre et prévention des chutes en contexte vestibulaire (section 19).
+specialty: vestibular
+queries:
+  - id: vestibular_balance_training
+    title: "Entraînement de l'équilibre statique et dynamique"
+    objective: "Modalités d'entraînement de l'équilibre (surfaces, entrées visuelles, double tâche) dans les troubles vestibulaires"
+    query: >-
+      (balance training)
+      AND (vestibular disorders OR vestibular rehabilitation)
+      AND (dual task OR sensory conditions)
+    databases: [pubmed, europe_pmc]
+    publication_types: [randomized_controlled_trial, systematic_review]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: vestibular_falls_prevention
+    title: "Prévention des chutes dans les troubles vestibulaires"
+    objective: "Efficacité de la rééducation vestibulaire sur le risque de chute"
+    query: >-
+      (vestibular disorders OR dizziness)
+      AND (falls prevention OR fall risk)
+      AND (rehabilitation)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, randomized_controlled_trial]
+    priority: 1
+    frequency: weekly
+    active: true

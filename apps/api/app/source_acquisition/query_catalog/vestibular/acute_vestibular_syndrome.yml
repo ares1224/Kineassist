@@ -1,0 +1,42 @@
+# Syndrome vestibulaire aigu et HINTS — sécurité clinique (section 8).
+# Corpus volontairement prudent : toute recommandation liée à HINTS doit
+# être soutenue par des sources solides, jamais présentée comme un test
+# grand public (voir docs/knowledge-base/vestibular-taxonomy.md).
+specialty: vestibular
+queries:
+  - id: acute_vestibular_syndrome_overview
+    title: "Syndrome vestibulaire aigu — évaluation"
+    objective: "Approche clinique du syndrome vestibulaire aigu, différenciation périphérique/centrale"
+    query: >-
+      (acute vestibular syndrome)
+      AND (evaluation OR bedside examination OR central vs peripheral)
+    databases: [pubmed, europe_pmc]
+    publication_types: [guideline, systematic_review]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: hints_exam_evidence
+    title: "HINTS — validité diagnostique et limites"
+    objective: "Études de précision diagnostique sur le HINTS (Head Impulse, Nystagmus, Test of Skew), formation requise, limites d'interprétation"
+    query: >-
+      (HINTS exam OR "head impulse nystagmus test of skew")
+      AND (diagnostic accuracy OR sensitivity OR specificity OR limitations)
+    databases: [pubmed, europe_pmc]
+    publication_types: [diagnostic_accuracy_study, systematic_review]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: posterior_circulation_stroke_dizziness
+    title: "AVC de la circulation postérieure présentant des vertiges"
+    objective: "Signes d'alerte et critères de réorientation urgente devant un tableau vestibulaire aigu"
+    query: >-
+      (posterior circulation stroke OR vertebrobasilar stroke OR cerebellar stroke)
+      AND (dizziness OR vertigo)
+      AND (red flags OR warning signs OR emergency)
+    databases: [pubmed, europe_pmc]
+    publication_types: [guideline, systematic_review]
+    priority: 1
+    frequency: weekly
+    active: true

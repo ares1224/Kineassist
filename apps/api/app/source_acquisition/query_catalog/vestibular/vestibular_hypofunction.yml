@@ -1,0 +1,63 @@
+# Hypofonction vestibulaire — très haute priorité (section 6).
+specialty: vestibular
+queries:
+  - id: uvh_guidelines
+    title: "Hypofonction vestibulaire unilatérale — recommandations"
+    objective: "Clinical Practice Guidelines (Academy of Neurologic Physical Therapy/APTA en priorité) sur l'hypofonction unilatérale"
+    query: >-
+      (unilateral vestibular hypofunction)
+      AND (guideline OR clinical practice guideline OR systematic review)
+    databases: [pubmed, europe_pmc]
+    publication_types: [guideline, systematic_review]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: bvh_guidelines
+    title: "Hypofonction vestibulaire bilatérale — recommandations"
+    objective: "Recommandations et consensus sur la vestibulopathie bilatérale"
+    query: >-
+      (bilateral vestibulopathy OR bilateral vestibular hypofunction)
+      AND (guideline OR consensus OR systematic review)
+    databases: [pubmed, europe_pmc]
+    publication_types: [guideline, consensus_statement, systematic_review]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: vestibular_hypofunction_exercise_dosage
+    title: "Hypofonction vestibulaire — dosage des exercices"
+    objective: "Essais rapportant fréquence, durée et progression des exercices vestibulaires"
+    query: >-
+      (vestibular hypofunction)
+      AND (exercise therapy OR gaze stabilization)
+      AND (dosage OR frequency OR duration OR intensity)
+    databases: [pubmed, europe_pmc]
+    publication_types: [randomized_controlled_trial, systematic_review]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: vestibular_hypofunction_prognosis
+    title: "Facteurs pronostiques de la compensation vestibulaire"
+    objective: "Facteurs influençant la récupération/compensation après hypofonction vestibulaire"
+    query: >-
+      (vestibular hypofunction OR vestibular compensation)
+      AND (prognosis OR prognostic factors OR recovery)
+    databases: [pubmed, europe_pmc]
+    publication_types: [cohort_study, systematic_review]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: vestibular_hypofunction_oscillopsia
+    title: "Oscillopsie et hypofonction vestibulaire"
+    objective: "Prise en charge de l'oscillopsie liée à une hypofonction vestibulaire"
+    query: >-
+      (oscillopsia)
+      AND (vestibular hypofunction OR vestibular rehabilitation)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, cohort_study]
+    priority: 2
+    frequency: monthly
+    active: true

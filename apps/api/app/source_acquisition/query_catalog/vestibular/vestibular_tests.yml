@@ -1,0 +1,89 @@
+# Tests vestibulaires cliniques et instrumentaux (section 17). Une requête
+# par test pour garder les propriétés psychométriques (sensibilité,
+# spécificité, likelihood ratios) rattachées au bon test — jamais inventées
+# par le LLM (section 17/38).
+specialty: vestibular
+queries:
+  - id: dix_hallpike_test_properties
+    title: "Test de Dix-Hallpike — propriétés diagnostiques"
+    objective: "Sensibilité, spécificité et interprétation du Dix-Hallpike pour le VPPB"
+    query: >-
+      (Dix-Hallpike test)
+      AND (sensitivity OR specificity OR diagnostic accuracy OR interpretation)
+    databases: [pubmed, europe_pmc]
+    publication_types: [diagnostic_accuracy_study, systematic_review]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: head_impulse_test_properties
+    title: "Head Impulse Test et vHIT — propriétés diagnostiques"
+    objective: "Validité du head impulse test clinique et vidéo-assisté pour l'hypofonction vestibulaire"
+    query: >-
+      (head impulse test OR video head impulse test OR vHIT)
+      AND (sensitivity OR specificity OR diagnostic accuracy)
+    databases: [pubmed, europe_pmc]
+    publication_types: [diagnostic_accuracy_study, systematic_review]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: nystagmus_examination
+    title: "Examen du nystagmus (spontané, provoqué par le regard, head-shaking)"
+    objective: "Interprétation clinique du nystagmus spontané, gaze-evoked et head-shaking"
+    query: >-
+      (spontaneous nystagmus OR gaze-evoked nystagmus OR head-shaking nystagmus)
+      AND (clinical examination OR interpretation)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, narrative_review]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: skew_deviation_oculomotor_tests
+    title: "Skew deviation et tests oculomoteurs (poursuite, saccades, convergence)"
+    objective: "Valeur diagnostique du skew deviation et des tests oculomoteurs dans la différenciation périphérique/centrale"
+    query: >-
+      (skew deviation OR smooth pursuit OR saccade test)
+      AND (vestibular OR central vs peripheral)
+    databases: [pubmed, europe_pmc]
+    publication_types: [diagnostic_accuracy_study, systematic_review]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: vemp_testing
+    title: "VEMP cervical et oculaire"
+    objective: "Indications et interprétation du cVEMP et de l'oVEMP"
+    query: >-
+      (cervical VEMP OR ocular VEMP OR vestibular evoked myogenic potential)
+      AND (clinical utility OR diagnostic value)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, diagnostic_accuracy_study]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: caloric_rotary_chair_testing
+    title: "Épreuve calorique et fauteuil rotatoire"
+    objective: "Indications, interprétation et complémentarité des tests calorique et rotatoire"
+    query: >-
+      (caloric test OR rotary chair test OR rotational chair)
+      AND (vestibular function OR interpretation)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, narrative_review]
+    priority: 3
+    frequency: monthly
+    active: true
+
+  - id: videonystagmography_posturography
+    title: "Vidéonystagmographie et posturographie dynamique"
+    objective: "Indications et valeur clinique de la VNG et de la posturographie dynamique"
+    query: >-
+      (videonystagmography OR dynamic posturography OR computerized dynamic posturography)
+      AND (vestibular assessment)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, narrative_review]
+    priority: 3
+    frequency: monthly
+    active: true

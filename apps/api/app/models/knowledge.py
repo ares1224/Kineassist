@@ -129,6 +129,17 @@ class KnowledgeDocument(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     keywords: Mapped[list[str] | None] = mapped_column(ARRAY(String), nullable=True)
     discovery_source: Mapped[str | None] = mapped_column(String(120), nullable=True)
 
+    # Classification vestibulaire fine (section 21) — dérivée uniquement des
+    # termes taxonomiques trouvés (`app.taxonomy.vestibular.derive_vestibular_metadata`),
+    # jamais devinée : reste `None` quand non déterminable sans lecture du
+    # texte intégral (ex. nystagmus_type, laterality, acute/subacute/chronic
+    # ne sont volontairement pas automatisés, voir section 38).
+    vestibular_category: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    peripheral_or_central: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    affected_canal: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    bppv_mechanism: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    red_flag_category: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
     # Droits et disponibilité du texte (section 6/20) — un résumé seul
     # (`full_text_available=False`) ne doit jamais être présenté comme une
     # analyse du texte intégral (voir `app.rag.system_prompt`).

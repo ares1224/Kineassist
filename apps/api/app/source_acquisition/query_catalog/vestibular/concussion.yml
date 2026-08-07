@@ -1,0 +1,39 @@
+# Commotion cérébrale et troubles vestibulaires (section 14).
+specialty: vestibular
+queries:
+  - id: post_concussion_vestibular_overview
+    title: "Troubles vestibulo-oculaires post-commotionnels"
+    objective: "Présentation et évaluation des troubles vestibulaires après commotion cérébrale/mTBI"
+    query: >-
+      (concussion OR mild traumatic brain injury OR post-concussion syndrome)
+      AND (vestibular dysfunction OR dizziness OR VOMS)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, guideline]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: post_concussion_vestibular_rehabilitation
+    title: "Rééducation vestibulaire post-commotionnelle et retour au sport"
+    objective: "Protocoles de rééducation vestibulaire après commotion et critères de retour au sport"
+    query: >-
+      (post-concussion OR mild traumatic brain injury)
+      AND (vestibular rehabilitation OR vestibular therapy)
+      AND (return to sport OR return to play)
+    databases: [pubmed, europe_pmc]
+    publication_types: [randomized_controlled_trial, systematic_review]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: post_traumatic_bppv
+    title: "VPPB post-traumatique"
+    objective: "VPPB survenant après un traumatisme crânien ou une commotion"
+    query: >-
+      (post-traumatic BPPV OR trauma benign paroxysmal positional vertigo)
+      AND (concussion OR head injury)
+    databases: [pubmed, europe_pmc]
+    publication_types: [case_series, systematic_review]
+    priority: 3
+    frequency: monthly
+    active: true

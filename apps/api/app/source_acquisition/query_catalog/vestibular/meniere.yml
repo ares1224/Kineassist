@@ -1,0 +1,26 @@
+# Maladie de Ménière (section 11).
+specialty: vestibular
+queries:
+  - id: meniere_diagnostic_criteria
+    title: "Maladie de Ménière — critères diagnostiques"
+    objective: "Critères diagnostiques consensuels (Bárány Society/AAO-HNS)"
+    query: >-
+      ("Meniere Disease"[Mesh] OR Meniere's disease)
+      AND (diagnostic criteria OR consensus)
+    databases: [pubmed, europe_pmc]
+    publication_types: [consensus_statement, guideline]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: meniere_vestibular_rehabilitation_role
+    title: "Maladie de Ménière — place de la rééducation vestibulaire"
+    objective: "Situations où la rééducation vestibulaire est pertinente vs prise en charge ORL prioritaire"
+    query: >-
+      (Meniere's disease)
+      AND (vestibular rehabilitation OR physical therapy)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, cohort_study]
+    priority: 1
+    frequency: weekly
+    active: true

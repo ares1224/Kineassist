@@ -1,0 +1,27 @@
+# Presbyvestibulie (section 13).
+specialty: vestibular
+queries:
+  - id: presbyvestibulopathy_criteria
+    title: "Presbyvestibulie — critères et présentation clinique"
+    objective: "Critères diagnostiques et présentation chez la personne âgée"
+    query: >-
+      (presbyvestibulopathy OR age-related vestibular loss)
+      AND (diagnostic criteria OR older adults)
+    databases: [pubmed, europe_pmc]
+    publication_types: [consensus_statement, systematic_review]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: presbyvestibulopathy_falls_prevention
+    title: "Presbyvestibulie — équilibre, marche et prévention des chutes"
+    objective: "Compensation sensorielle et rééducation vestibulaire chez la personne âgée pour la prévention des chutes"
+    query: >-
+      (presbyvestibulopathy OR vestibular aging)
+      AND (falls prevention OR balance OR gait)
+      AND (older adults)
+    databases: [pubmed, europe_pmc]
+    publication_types: [randomized_controlled_trial, systematic_review]
+    priority: 1
+    frequency: weekly
+    active: true

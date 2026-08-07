@@ -1,0 +1,52 @@
+# Rééducation vestibulaire — vue d'ensemble et principes généraux
+# (section 19). Voir aussi gaze_stabilization.yml, balance.yml, gait.yml
+# pour les composantes détaillées.
+specialty: vestibular
+queries:
+  - id: vestibular_rehabilitation_overview
+    title: "Rééducation vestibulaire — principes généraux"
+    objective: "Revues et recommandations générales sur la rééducation vestibulaire (adaptation, substitution, habituation)"
+    query: >-
+      (vestibular rehabilitation therapy OR VRT)
+      AND (guideline OR systematic review OR principles)
+    databases: [pubmed, europe_pmc]
+    publication_types: [guideline, systematic_review]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: vestibular_habituation_exercises
+    title: "Exercices d'habituation vestibulaire"
+    objective: "Indications et dosage des exercices d'habituation (Cawthorne-Cooksey et approches dérivées)"
+    query: >-
+      (vestibular habituation exercises OR Cawthorne-Cooksey)
+      AND (dosage OR indication OR randomized controlled trial)
+    databases: [pubmed, europe_pmc]
+    publication_types: [randomized_controlled_trial, systematic_review]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: vestibular_rehabilitation_virtual_reality
+    title: "Réalité virtuelle en rééducation vestibulaire"
+    objective: "Preuves sur l'utilisation de la réalité virtuelle comme complément à la rééducation vestibulaire"
+    query: >-
+      (virtual reality)
+      AND (vestibular rehabilitation OR dizziness OR balance training)
+    databases: [pubmed, europe_pmc]
+    publication_types: [randomized_controlled_trial, systematic_review]
+    priority: 3
+    frequency: monthly
+    active: true
+
+  - id: vestibular_rehabilitation_home_program
+    title: "Programmes de rééducation vestibulaire à domicile"
+    objective: "Efficacité et adhésion aux programmes d'exercices vestibulaires à domicile vs supervisés"
+    query: >-
+      (vestibular rehabilitation)
+      AND (home exercise program OR adherence OR supervised vs unsupervised)
+    databases: [pubmed, europe_pmc]
+    publication_types: [randomized_controlled_trial, systematic_review]
+    priority: 2
+    frequency: monthly
+    active: true

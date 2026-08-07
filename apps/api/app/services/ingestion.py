@@ -27,6 +27,7 @@ from app.rag.extraction import extract
 from app.services.dedup import register_external_reference
 from app.sources.europe_pmc.models import EuropePmcArticle
 from app.sources.pubmed.models import PubMedArticle
+from app.taxonomy.vestibular import VestibularMetadata
 
 settings = get_settings()
 
@@ -164,6 +165,7 @@ async def ingest_pubmed_article(
     subspecialty: str | None = None,
     vestibular_priority: bool = False,
     discovery_source: str | None = None,
+    vestibular_metadata: VestibularMetadata | None = None,
 ) -> KnowledgeDocument:
     """Importe un article PubMed comme document candidat (section 3, 8).
 
@@ -219,6 +221,11 @@ async def ingest_pubmed_article(
         discovery_source=discovery_source,
         full_text_available=False,
         open_access=False,
+        vestibular_category=vestibular_metadata.vestibular_category if vestibular_metadata else None,
+        peripheral_or_central=vestibular_metadata.peripheral_or_central if vestibular_metadata else None,
+        affected_canal=vestibular_metadata.affected_canal if vestibular_metadata else None,
+        bppv_mechanism=vestibular_metadata.bppv_mechanism if vestibular_metadata else None,
+        red_flag_category=vestibular_metadata.red_flag_category if vestibular_metadata else None,
     )
     db.add(document)
     await db.flush()
@@ -273,6 +280,7 @@ async def ingest_europe_pmc_article(
     subspecialty: str | None = None,
     vestibular_priority: bool = False,
     discovery_source: str | None = None,
+    vestibular_metadata: VestibularMetadata | None = None,
 ) -> KnowledgeDocument:
     """Importe un résultat Europe PMC comme document candidat (section 8).
 
@@ -337,6 +345,11 @@ async def ingest_europe_pmc_article(
         full_text_available=False,
         open_access=article.is_open_access,
         licence=article.licence,
+        vestibular_category=vestibular_metadata.vestibular_category if vestibular_metadata else None,
+        peripheral_or_central=vestibular_metadata.peripheral_or_central if vestibular_metadata else None,
+        affected_canal=vestibular_metadata.affected_canal if vestibular_metadata else None,
+        bppv_mechanism=vestibular_metadata.bppv_mechanism if vestibular_metadata else None,
+        red_flag_category=vestibular_metadata.red_flag_category if vestibular_metadata else None,
     )
     db.add(document)
     await db.flush()

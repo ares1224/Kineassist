@@ -1,0 +1,39 @@
+# Migraine vestibulaire (section 9).
+specialty: vestibular
+queries:
+  - id: vestibular_migraine_criteria
+    title: "Migraine vestibulaire — critères diagnostiques"
+    objective: "Critères de consensus Bárány Society / International Headache Society"
+    query: >-
+      (vestibular migraine)
+      AND (diagnostic criteria OR Barany Society OR International Classification of Vestibular Disorders)
+    databases: [pubmed, europe_pmc]
+    publication_types: [consensus_statement, guideline]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: vestibular_migraine_differential
+    title: "Migraine vestibulaire — diagnostic différentiel"
+    objective: "Différenciation avec le VPPB et la maladie de Ménière"
+    query: >-
+      (vestibular migraine)
+      AND (differential diagnosis)
+      AND (BPPV OR Meniere disease)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, narrative_review]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: vestibular_migraine_rehabilitation
+    title: "Rééducation vestibulaire dans la migraine vestibulaire"
+    objective: "Preuves sur l'exercice et la rééducation vestibulaire, limites méthodologiques des études"
+    query: >-
+      (vestibular migraine)
+      AND (vestibular rehabilitation OR exercise therapy)
+    databases: [pubmed, europe_pmc]
+    publication_types: [randomized_controlled_trial, systematic_review]
+    priority: 1
+    frequency: weekly
+    active: true

@@ -1,7 +1,15 @@
 # Catalogue de requêtes
 
-Source : `apps/api/app/source_acquisition/query_catalog/{vestibular,neurology,musculoskeletal}.yml`,
-chargées par `app.source_acquisition.query_catalog.loader`.
+Source : `apps/api/app/source_acquisition/query_catalog/`, chargées par
+`app.source_acquisition.query_catalog.loader`. Deux structures coexistent :
+
+- un fichier unique `<specialty>.yml` (ex. `neurology.yml`, `musculoskeletal.yml`) ;
+- un répertoire `<specialty>/` avec plusieurs fichiers thématiques (`vestibular/bppv.yml`,
+  `vestibular/pppd.yml`...) — utilisé pour le vestibulaire, l'axe prioritaire n°1, dont le volume
+  de requêtes justifie de les séparer par pathologie/test/intervention plutôt que de tout
+  empiler dans un seul fichier (section 35 du cahier des charges « base de connaissances »).
+  `load_specialty_queries(specialty)` détecte automatiquement laquelle des deux structures
+  s'applique.
 
 ## Format d'une entrée
 
@@ -30,11 +38,36 @@ chargées par `app.source_acquisition.query_catalog.loader`.
 
 ## Contenu actuel
 
-| Fichier | Requêtes | Exemples de sujets |
-|---|---|---|
-| `vestibular.yml` | 12 | Rééducation vestibulaire (recommandations), VPPB, hypofonction, migraine vestibulaire/PPPD, névrite vestibulaire, équilibre et chutes, maladie de Ménière, post-commotion, HINTS/syndrome vestibulaire aigu, gériatrie, pédiatrie, classification Bárány Society |
-| `neurology.yml` | 10 | AVC, Parkinson, sclérose en plaques, lésion médullaire, traumatisme crânien, marche/équilibre, prévention des chutes, membre supérieur, apprentissage moteur, Guillain-Barré |
-| `musculoskeletal.yml` | 10 | Lombalgie, cervicalgie, arthrose du genou, épaule, LCA, entorse de cheville, postopératoire, cardiorespiratoire, gériatrie, retour au sport |
+### `vestibular/` (65 requêtes, axe prioritaire n°1)
+
+| Fichier | Sujet |
+|---|---|
+| `bppv.yml` | VPPB — vue d'ensemble, par canal (postérieur/horizontal/antérieur), mécanisme (canalo-/cupulolithiase), comparaison des manœuvres, récidive, formes multicanalaires/bilatérales, auto-manœuvres |
+| `vestibular_hypofunction.yml` | Hypofonction unilatérale/bilatérale, dosage des exercices, pronostic, oscillopsie |
+| `vestibular_neuritis.yml` | Névrite vestibulaire, rééducation précoce, diagnostic différentiel vs AVC |
+| `acute_vestibular_syndrome.yml` | Syndrome vestibulaire aigu, HINTS, AVC de la circulation postérieure |
+| `vestibular_migraine.yml` | Critères diagnostiques, diagnostic différentiel, rééducation |
+| `pppd.yml` | Critères Bárány Society, prise en charge multidisciplinaire, facteurs psychologiques |
+| `meniere.yml` | Critères diagnostiques, place de la rééducation vestibulaire |
+| `bilateral_vestibulopathy.yml` | Critères diagnostiques, rééducation et prévention des chutes |
+| `presbyvestibulopathy.yml` | Critères, équilibre/marche/chutes chez la personne âgée |
+| `concussion.yml` | Troubles vestibulo-oculaires post-commotionnels, retour au sport, VPPB post-traumatique |
+| `central_vestibular.yml` | Repérage clinique des atteintes centrales, ataxies, nystagmus central, SEP |
+| `vestibular_tests.yml` | Dix-Hallpike, HIT/vHIT, nystagmus, skew deviation, VEMP, calorique/rotatoire, VNG/posturographie |
+| `functional_tests.yml` | DHI, ABC, FGA/DGI, Mini-BESTest/Berg, mCTSIB/TUG/marche, acuité visuelle dynamique |
+| `vestibular_rehabilitation.yml` | Principes généraux, habituation, réalité virtuelle, programme à domicile |
+| `gaze_stabilization.yml` | Adaptation VOR x1/x2, dosage et progression |
+| `balance.yml` | Entraînement de l'équilibre, prévention des chutes |
+| `gait.yml` | Marche avec mouvements de tête, environnement complexe |
+| `red_flags.yml` | Signes d'alerte généraux, perte auditive soudaine, déficits neurologiques focaux, dissection artérielle cervicale |
+
+### `neurology.yml` (10 requêtes) et `musculoskeletal.yml` (10 requêtes)
+
+Toujours en fichier unique pour l'instant (axes prioritaires n°2 et n°3) — AVC, Parkinson,
+sclérose en plaques, lésion médullaire, traumatisme crânien, marche/équilibre, prévention des
+chutes, membre supérieur, apprentissage moteur, Guillain-Barré pour la neurologie ; lombalgie,
+cervicalgie, arthrose du genou, épaule, LCA, entorse de cheville, postopératoire,
+cardiorespiratoire, gériatrie, retour au sport pour le musculosquelettique.
 
 ## Ajouter une requête
 

@@ -1,0 +1,52 @@
+# Pathologies vestibulaires centrales — pour permettre au chatbot de
+# repérer (jamais diagnostiquer) une situation nécessitant réorientation
+# médicale/neurologique (section 15).
+specialty: vestibular
+queries:
+  - id: central_vestibular_disorders_overview
+    title: "Troubles vestibulaires d'origine centrale — repérage clinique"
+    objective: "Signes cliniques distinguant une atteinte vestibulaire centrale d'une atteinte périphérique"
+    query: >-
+      (central vestibular disorder OR central vertigo)
+      AND (clinical presentation OR differential diagnosis)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, guideline]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: cerebellar_ataxia_balance
+    title: "Ataxies et troubles cérébelleux affectant l'équilibre"
+    objective: "Présentation clinique des atteintes cérébelleuses affectant l'équilibre et l'oculomotricité"
+    query: >-
+      (cerebellar ataxia OR cerebellar disorder)
+      AND (balance OR nystagmus OR oculomotor)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, narrative_review]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: central_nystagmus_oculomotor
+    title: "Nystagmus central et troubles oculomoteurs centraux"
+    objective: "Caractéristiques du nystagmus et des troubles oculomoteurs d'origine centrale"
+    query: >-
+      (central nystagmus OR central oculomotor disorder)
+      AND (differential diagnosis OR clinical features)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, diagnostic_accuracy_study]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: multiple_sclerosis_vestibular_symptoms
+    title: "Sclérose en plaques avec symptômes vestibulaires"
+    objective: "Présentation vestibulaire de la sclérose en plaques, diagnostic différentiel"
+    query: >-
+      (multiple sclerosis)
+      AND (vestibular symptoms OR vertigo OR dizziness)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, cohort_study]
+    priority: 3
+    frequency: monthly
+    active: true

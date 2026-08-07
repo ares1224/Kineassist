@@ -1,0 +1,115 @@
+# VPPB / BPPV — très haute priorité (section 5 du cahier des charges
+# « base de connaissances »). Une requête par canal/mécanisme/manœuvre
+# plutôt qu'une seule requête générique, pour ne pas mélanger les
+# indications de variantes différentes (section 5 : "ne jamais mélanger").
+specialty: vestibular
+queries:
+  - id: bppv_overview
+    title: "VPPB — recommandations et revues générales"
+    objective: "Recommandations et revues systématiques sur le diagnostic et le traitement du VPPB"
+    query: >-
+      ("Benign Paroxysmal Positional Vertigo"[Mesh] OR BPPV)
+      AND (guideline OR systematic review OR meta-analysis)
+    databases: [pubmed, europe_pmc]
+    publication_types: [guideline, systematic_review, meta_analysis]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: bppv_posterior_canal
+    title: "VPPB du canal postérieur"
+    objective: "Diagnostic et manœuvre de repositionnement spécifiques au canal postérieur"
+    query: >-
+      (posterior canal BPPV OR posterior semicircular canal benign paroxysmal positional vertigo)
+      AND (Epley OR repositioning maneuver OR diagnosis)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, randomized_controlled_trial]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: bppv_horizontal_canal
+    title: "VPPB du canal horizontal (latéral)"
+    objective: "Diagnostic (supine roll test) et manœuvres spécifiques au canal horizontal, formes géotropique/apogéotropique"
+    query: >-
+      (horizontal canal BPPV OR lateral canal BPPV)
+      AND (geotropic OR apogeotropic OR barbecue roll OR Gufoni OR Appiani)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, randomized_controlled_trial]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: bppv_anterior_canal
+    title: "VPPB du canal antérieur"
+    objective: "Diagnostic et manœuvres spécifiques au canal antérieur (rare, souvent controversé)"
+    query: >-
+      (anterior canal BPPV OR superior canal BPPV)
+      AND (diagnosis OR repositioning maneuver OR deep head hanging OR Yacovino)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, case_series]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: bppv_mechanism
+    title: "Canalolithiase et cupulolithiase"
+    objective: "Mécanismes physiopathologiques du VPPB et implications pour le choix de la manœuvre"
+    query: >-
+      (canalolithiasis OR cupulolithiasis)
+      AND (benign paroxysmal positional vertigo OR nystagmus)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, narrative_review]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: bppv_maneuvers_comparison
+    title: "Comparaison des manœuvres de repositionnement"
+    objective: "Essais comparant l'efficacité de différentes manœuvres (Epley, Semont, Gufoni, Lempert...)"
+    query: >-
+      (Epley OR Semont OR Lempert OR Gufoni maneuver)
+      AND (BPPV)
+      AND (randomized controlled trial OR comparative effectiveness)
+    databases: [pubmed, europe_pmc]
+    publication_types: [randomized_controlled_trial, systematic_review]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: bppv_recurrence_and_reassessment
+    title: "Récidive et réévaluation après manœuvre"
+    objective: "Taux de récidive du VPPB, facteurs de risque, protocoles de réévaluation post-manœuvre"
+    query: >-
+      (BPPV OR benign paroxysmal positional vertigo)
+      AND (recurrence OR relapse OR residual dizziness)
+      AND (repositioning maneuver OR treatment outcome)
+    databases: [pubmed, europe_pmc]
+    publication_types: [cohort_study, systematic_review]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: bppv_multicanal_bilateral
+    title: "VPPB multicanalaire et bilatéral"
+    objective: "Formes atypiques : atteinte de plusieurs canaux, formes bilatérales, conversion de canal après manœuvre"
+    query: >-
+      (BPPV)
+      AND (multicanal OR multiple canal OR bilateral OR canal conversion OR canal switch)
+    databases: [pubmed, europe_pmc]
+    publication_types: [case_series, systematic_review]
+    priority: 3
+    frequency: monthly
+    active: true
+
+  - id: bppv_self_administered_maneuvers
+    title: "Auto-manœuvres et Brandt-Daroff"
+    objective: "Preuves sur l'autoadministration des manœuvres et les exercices d'habituation Brandt-Daroff"
+    query: >-
+      (Brandt-Daroff OR self-administered repositioning OR home Epley)
+      AND (BPPV OR benign paroxysmal positional vertigo)
+    databases: [pubmed, europe_pmc]
+    publication_types: [randomized_controlled_trial, systematic_review]
+    priority: 2
+    frequency: monthly
+    active: true

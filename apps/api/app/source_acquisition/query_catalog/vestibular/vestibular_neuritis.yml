@@ -1,0 +1,40 @@
+# Névrite vestibulaire / vestibulopathie aiguë unilatérale (section 7).
+specialty: vestibular
+queries:
+  - id: vestibular_neuritis_overview
+    title: "Névrite vestibulaire — diagnostic et évolution"
+    objective: "Revues et recommandations sur la névrite vestibulaire / vestibulopathie aiguë unilatérale"
+    query: >-
+      (vestibular neuritis OR acute unilateral vestibulopathy)
+      AND (guideline OR systematic review OR diagnosis)
+    databases: [pubmed, europe_pmc]
+    publication_types: [guideline, systematic_review]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: vestibular_neuritis_early_rehabilitation
+    title: "Rééducation précoce après névrite vestibulaire"
+    objective: "Essais sur le moment optimal et les modalités de la rééducation vestibulaire précoce"
+    query: >-
+      (vestibular neuritis)
+      AND (early rehabilitation OR vestibular rehabilitation)
+      AND (randomized controlled trial)
+    databases: [pubmed, europe_pmc]
+    publication_types: [randomized_controlled_trial, systematic_review]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: vestibular_neuritis_differential_diagnosis
+    title: "Diagnostic différentiel névrite vestibulaire vs AVC postérieur"
+    objective: "Critères cliniques différenciant une atteinte périphérique aiguë d'un AVC de la circulation postérieure"
+    query: >-
+      (acute vestibular syndrome OR vestibular neuritis)
+      AND (posterior circulation stroke OR central vs peripheral)
+      AND (differential diagnosis)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, diagnostic_accuracy_study]
+    priority: 1
+    frequency: weekly
+    active: true

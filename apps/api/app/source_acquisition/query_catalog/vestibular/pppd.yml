@@ -1,0 +1,38 @@
+# Persistent Postural-Perceptual Dizziness (section 10).
+specialty: vestibular
+queries:
+  - id: pppd_criteria
+    title: "PPPD — critères diagnostiques Bárány Society"
+    objective: "Critères de consensus définissant le PPPD"
+    query: >-
+      ("persistent postural-perceptual dizziness" OR PPPD)
+      AND (diagnostic criteria OR Barany Society OR consensus)
+    databases: [pubmed, europe_pmc]
+    publication_types: [consensus_statement, guideline]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: pppd_multidisciplinary_management
+    title: "PPPD — prise en charge multidisciplinaire"
+    objective: "Rôle de la rééducation vestibulaire dans une approche multidisciplinaire du PPPD, limites de la kinésithérapie seule"
+    query: >-
+      (PPPD OR persistent postural-perceptual dizziness)
+      AND (vestibular rehabilitation OR multidisciplinary treatment OR habituation)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, randomized_controlled_trial]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: pppd_psychological_factors
+    title: "PPPD — facteurs psychologiques associés"
+    objective: "Données sur les facteurs psychologiques déclenchants/aggravants du PPPD"
+    query: >-
+      (PPPD OR persistent postural-perceptual dizziness)
+      AND (anxiety OR psychological factors)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, cohort_study]
+    priority: 3
+    frequency: monthly
+    active: true

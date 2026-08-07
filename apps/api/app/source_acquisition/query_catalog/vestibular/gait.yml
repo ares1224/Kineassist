@@ -1,0 +1,15 @@
+# Marche en contexte vestibulaire (section 19).
+specialty: vestibular
+queries:
+  - id: vestibular_gait_training
+    title: "Marche avec mouvements de tête et environnement complexe"
+    objective: "Entraînement de la marche avec mouvements de tête, obstacles, changements de direction, double tâche"
+    query: >-
+      (gait training)
+      AND (vestibular disorders OR vestibular rehabilitation)
+      AND (head movements OR obstacles OR dual task)
+    databases: [pubmed, europe_pmc]
+    publication_types: [randomized_controlled_trial, systematic_review]
+    priority: 2
+    frequency: monthly
+    active: true

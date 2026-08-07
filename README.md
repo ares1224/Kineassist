@@ -271,6 +271,12 @@ python -m app.source_acquisition.check_retractions
 python -m app.source_acquisition.check_updates
 ```
 
+**10. Consulter la couverture documentaire** (par sujet, jamais une évaluation clinique) :
+
+```bash
+python -m app.source_acquisition.coverage --specialty vestibular
+```
+
 ## Fournisseurs LLM / embeddings
 
 L'abstraction se trouve dans `apps/api/app/rag/llm_provider.py` et

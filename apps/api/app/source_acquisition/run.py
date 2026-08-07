@@ -34,6 +34,13 @@ from app.source_acquisition.query_catalog import QueryCatalogEntry, load_all_que
 from app.sources.europe_pmc.client import EuropePmcClient
 from app.sources.pubmed.client import PubMedClient
 from app.taxonomy import classify_document
+from app.taxonomy.vestibular import VestibularMetadata, derive_vestibular_metadata
+
+
+def _vestibular_metadata_if_applicable(classification) -> VestibularMetadata | None:
+    if classification.specialty != "vestibular":
+        return None
+    return derive_vestibular_metadata(classification.matched_term_ids, classification.matched_red_flags)
 
 settings = get_settings()
 
@@ -99,6 +106,7 @@ async def run_query_pubmed(db: AsyncSession, query: QueryCatalogEntry, max_resul
                 subspecialty=classification.subspecialty,
                 vestibular_priority=classification.vestibular_priority,
                 discovery_source=query.id,
+                vestibular_metadata=_vestibular_metadata_if_applicable(classification),
             )
             if document.status == DocumentStatus.RETRACTED:
                 run.rejected_count += 1
@@ -152,6 +160,7 @@ async def run_query_europe_pmc(db: AsyncSession, query: QueryCatalogEntry, max_r
                 subspecialty=classification.subspecialty,
                 vestibular_priority=classification.vestibular_priority,
                 discovery_source=query.id,
+                vestibular_metadata=_vestibular_metadata_if_applicable(classification),
             )
             run.candidates_created += 1
             summary.candidates_created += 1
