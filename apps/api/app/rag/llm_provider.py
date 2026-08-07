@@ -162,6 +162,59 @@ class GeminiLLMProvider(LLMProvider):
         return "".join(chunks)
 
 
+class GroqLLMProvider(LLMProvider):
+    """Fournisseur réel basé sur l'API Groq (nécessite GROQ_API_KEY).
+
+    API compatible OpenAI (chat completions). Sert des modèles open-weight
+    (Llama, etc.) plutôt qu'un modèle propriétaire — inscription par e-mail
+    sur console.groq.com, sans association à un projet Google Cloud ni
+    moyen de paiement pour son palier gratuit au moment de l'écriture (à
+    revérifier à l'inscription, les conditions d'un fournisseur tiers
+    peuvent changer sans préavis).
+    """
+
+    BASE_URL = "https://api.groq.com/openai/v1"
+
+    def __init__(self, api_key: str, model: str):
+        self._api_key = api_key
+        self._model = model
+        self._client = new_http_client(self.BASE_URL, timeout=60.0)
+
+    async def stream(self, system_prompt: str, user_prompt: str) -> AsyncIterator[str]:
+        payload = {
+            "model": self._model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            "stream": True,
+        }
+        async with self._client.stream(
+            "POST",
+            "/chat/completions",
+            headers={"Authorization": f"Bearer {self._api_key}"},
+            json=payload,
+        ) as response:
+            if response.status_code >= 400:
+                body = await response.aread()
+                raise RuntimeError(f"Groq a répondu {response.status_code} : {body[:300]!r}")
+            async for line in response.aiter_lines():
+                if not line.startswith("data:"):
+                    continue
+                raw = line.removeprefix("data:").strip()
+                if not raw or raw == "[DONE]":
+                    continue
+                data = json.loads(raw)
+                for choice in data.get("choices", []):
+                    text = choice.get("delta", {}).get("content")
+                    if text:
+                        yield text
+
+    async def complete(self, system_prompt: str, user_prompt: str) -> str:
+        chunks = [chunk async for chunk in self.stream(system_prompt, user_prompt)]
+        return "".join(chunks)
+
+
 def get_llm_provider() -> LLMProvider:
     if settings.llm_provider == "mock":
         return MockLLMProvider()
@@ -173,4 +226,8 @@ def get_llm_provider() -> LLMProvider:
         if not settings.gemini_api_key:
             raise RuntimeError("GEMINI_API_KEY manquant alors que LLM_PROVIDER=gemini")
         return GeminiLLMProvider(settings.gemini_api_key, settings.llm_model)
+    if settings.llm_provider == "groq":
+        if not settings.groq_api_key:
+            raise RuntimeError("GROQ_API_KEY manquant alors que LLM_PROVIDER=groq")
+        return GroqLLMProvider(settings.groq_api_key, settings.llm_model)
     raise NotImplementedError(f"Fournisseur LLM '{settings.llm_provider}' non implémenté.")

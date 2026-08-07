@@ -305,6 +305,15 @@ GEMINI_API_KEY=...
 LLM_MODEL=gemini-2.0-flash
 ```
 
+Ou Groq (console.groq.com, inscription par e-mail, sans association à un projet Google Cloud) :
+
+```bash
+# .env
+LLM_PROVIDER=groq
+GROQ_API_KEY=...
+LLM_MODEL=llama-3.3-70b-versatile
+```
+
 Le fournisseur d'embeddings mock (hash déterministe) ne capture aucune sémantique réelle : pour
 une pertinence de recherche exploitable en production, implémentez `EmbeddingProvider` avec un
 vrai modèle d'embeddings et branchez-le dans `get_embedding_provider()`.
