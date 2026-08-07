@@ -61,6 +61,46 @@ class PubMedImportRequest(BaseModel):
     pathology: str | None = None
 
 
+class PedroImportRequest(BaseModel):
+    """Import contrôlé PEDro (section 9) : aucun scraping — l'administrateur
+    saisit manuellement les champs affichés sur la notice PEDro qu'il
+    consulte. Le score PEDro est celui affiché sur la notice, jamais
+    recalculé (section 9/22)."""
+
+    pedro_id: str = Field(min_length=1, max_length=32)
+    source_id: uuid.UUID
+    title: str = Field(min_length=3, max_length=512)
+    authors: list[str] = []
+    specialty: str = Field(min_length=2, max_length=120)
+    publication_type: str | None = None
+    category: str | None = None
+    pedro_score: int | None = Field(default=None, ge=0, le=10)
+    problem: str | None = None
+    intervention: str | None = None
+    body_part: str | None = None
+    subdiscipline: str | None = None
+    doi: str | None = None
+    pmid: str | None = None
+    url: str = Field(min_length=5, max_length=1024)
+
+
+class DitaImportRequest(BaseModel):
+    """Import contrôlé DiTA (section 9) : même politique que PEDro — aucun
+    scraping, saisie manuelle par l'administrateur à partir de la notice
+    DiTA consultée."""
+
+    dita_id: str = Field(min_length=1, max_length=32)
+    source_id: uuid.UUID
+    title: str = Field(min_length=3, max_length=512)
+    authors: list[str] = []
+    specialty: str = Field(min_length=2, max_length=120)
+    condition: str | None = None
+    diagnostic_test: str | None = None
+    doi: str | None = None
+    pmid: str | None = None
+    url: str = Field(min_length=5, max_length=1024)
+
+
 class DoiVerifyRequest(BaseModel):
     doi: str = Field(min_length=3, max_length=255)
 

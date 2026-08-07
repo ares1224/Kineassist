@@ -1,0 +1,126 @@
+# Catalogue de requêtes — kinésithérapie générale et musculosquelettique
+# (axe prioritaire n°3, section 15).
+specialty: musculoskeletal
+queries:
+  - id: low_back_pain_guidelines
+    title: "Recommandations sur la lombalgie"
+    objective: "Recommandations et revues systématiques sur la prise en charge de la lombalgie"
+    query: >-
+      ("Low Back Pain"[Mesh])
+      AND (physical therapy OR physiotherapy OR exercise therapy)
+      AND (guideline OR systematic review)
+    databases: [pubmed, europe_pmc]
+    publication_types: [guideline, systematic_review, randomized_controlled_trial]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: neck_pain_treatment
+    title: "Cervicalgie : recommandations de traitement"
+    objective: "Recommandations sur le traitement kinésithérapique de la cervicalgie"
+    query: >-
+      ("Neck Pain"[Mesh])
+      AND (physical therapy OR physiotherapy OR exercise)
+      AND (guideline OR systematic review)
+    databases: [pubmed, europe_pmc]
+    publication_types: [guideline, systematic_review, randomized_controlled_trial]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: knee_osteoarthritis_exercise
+    title: "Arthrose du genou et exercice thérapeutique"
+    objective: "Preuves sur l'exercice thérapeutique dans l'arthrose du genou"
+    query: >-
+      ("Osteoarthritis, Knee"[Mesh])
+      AND (exercise therapy OR physical therapy)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, randomized_controlled_trial]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: shoulder_rehabilitation
+    title: "Rééducation de l'épaule"
+    objective: "Preuves sur les tendinopathies et le conflit sous-acromial de l'épaule"
+    query: >-
+      (shoulder impingement OR rotator cuff tendinopathy)
+      AND (physical therapy OR physiotherapy OR exercise)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, randomized_controlled_trial]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: acl_reconstruction_rehab
+    title: "Rééducation après ligamentoplastie du LCA"
+    objective: "Recommandations et essais sur la rééducation après reconstruction du LCA"
+    query: >-
+      ("Anterior Cruciate Ligament Reconstruction"[Mesh])
+      AND (rehabilitation OR return to sport)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, randomized_controlled_trial, guideline]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: ankle_sprain_rehab
+    title: "Rééducation après entorse de cheville"
+    objective: "Preuves sur la rééducation après entorse latérale de cheville"
+    query: >-
+      (ankle sprain OR lateral ankle sprain)
+      AND (rehabilitation OR physical therapy)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, randomized_controlled_trial]
+    priority: 2
+    frequency: weekly
+    active: true
+
+  - id: postoperative_orthopedic_rehab
+    title: "Rééducation postopératoire en orthopédie"
+    objective: "Preuves sur les protocoles de rééducation postopératoire (arthroplasties, ostéosynthèses)"
+    query: >-
+      (postoperative rehabilitation)
+      AND (joint replacement OR arthroplasty OR orthopedic surgery)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, randomized_controlled_trial]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: cardiorespiratory_rehab
+    title: "Rééducation cardiorespiratoire"
+    objective: "Preuves sur la réadaptation respiratoire (BPCO) et cardiaque"
+    query: >-
+      (pulmonary rehabilitation OR cardiac rehabilitation)
+      AND (COPD OR heart failure)
+    databases: [pubmed, europe_pmc]
+    publication_types: [guideline, systematic_review, randomized_controlled_trial]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: geriatric_physiotherapy
+    title: "Kinésithérapie gériatrique"
+    objective: "Preuves sur la kinésithérapie chez la personne âgée (chutes, autonomie fonctionnelle)"
+    query: >-
+      (geriatric OR older adults)
+      AND (physical therapy OR physiotherapy)
+      AND (falls prevention OR functional independence)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, randomized_controlled_trial]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: sports_return_to_play
+    title: "Rééducation sportive et retour au sport"
+    objective: "Critères et protocoles de retour au sport après blessure musculosquelettique"
+    query: >-
+      (return to sport OR return to play)
+      AND (rehabilitation OR criteria)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, consensus_statement]
+    priority: 3
+    frequency: monthly
+    active: true

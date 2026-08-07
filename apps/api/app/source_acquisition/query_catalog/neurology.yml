@@ -1,0 +1,126 @@
+# Catalogue de requêtes — neuro-rééducation (axe prioritaire n°2, section 15).
+specialty: neurology
+queries:
+  - id: stroke_rehabilitation_guidelines
+    title: "Recommandations de rééducation post-AVC"
+    objective: "Recommandations et revues systématiques sur la rééducation après un AVC"
+    query: >-
+      ("Stroke Rehabilitation"[Mesh] OR stroke rehabilitation)
+      AND (physical therapy OR physiotherapy)
+      AND (guideline OR systematic review OR randomized controlled trial)
+    databases: [pubmed, europe_pmc]
+    publication_types: [guideline, systematic_review, randomized_controlled_trial]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: parkinsons_physiotherapy
+    title: "Kinésithérapie et maladie de Parkinson"
+    objective: "Preuves sur les interventions de kinésithérapie dans la maladie de Parkinson"
+    query: >-
+      ("Parkinson Disease"[Mesh])
+      AND (physiotherapy OR physical therapy OR exercise therapy)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, randomized_controlled_trial, guideline]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: multiple_sclerosis_rehabilitation
+    title: "Rééducation dans la sclérose en plaques"
+    objective: "Preuves sur la rééducation (équilibre, marche) dans la sclérose en plaques"
+    query: >-
+      ("Multiple Sclerosis"[Mesh])
+      AND (rehabilitation OR physiotherapy OR balance OR gait)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, randomized_controlled_trial]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: spinal_cord_injury_rehab
+    title: "Rééducation après lésion médullaire"
+    objective: "Recommandations et essais sur la rééducation locomotrice après lésion médullaire"
+    query: >-
+      ("Spinal Cord Injuries"[Mesh])
+      AND (rehabilitation OR locomotor training OR gait training)
+    databases: [pubmed, europe_pmc]
+    publication_types: [guideline, systematic_review, randomized_controlled_trial]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: traumatic_brain_injury_rehab
+    title: "Rééducation après traumatisme crânien"
+    objective: "Preuves sur la réadaptation motrice et fonctionnelle après traumatisme crânien"
+    query: >-
+      ("Brain Injuries, Traumatic"[Mesh])
+      AND (rehabilitation OR physiotherapy OR physical therapy)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, randomized_controlled_trial]
+    priority: 2
+    frequency: weekly
+    active: true
+
+  - id: gait_balance_neuro
+    title: "Marche et équilibre en neuro-rééducation"
+    objective: "Interventions ciblant la marche et l'équilibre toutes pathologies neurologiques confondues"
+    query: >-
+      (neurological rehabilitation)
+      AND (gait training OR balance training)
+      AND (systematic review OR randomized controlled trial)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, randomized_controlled_trial]
+    priority: 2
+    frequency: weekly
+    active: true
+
+  - id: fall_prevention_neuro
+    title: "Prévention des chutes en neurologie"
+    objective: "Preuves sur la prévention des chutes dans les pathologies neurologiques"
+    query: >-
+      (neurological disorders OR stroke OR parkinson OR multiple sclerosis)
+      AND (falls prevention OR fall risk)
+      AND (rehabilitation OR exercise)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, randomized_controlled_trial]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: upper_limb_neuro_rehab
+    title: "Rééducation du membre supérieur (neurologie)"
+    objective: "Interventions pour la fonction du membre supérieur après atteinte neurologique centrale"
+    query: >-
+      (upper limb rehabilitation OR upper extremity rehabilitation)
+      AND (stroke OR neurological)
+      AND (constraint-induced movement therapy OR task-oriented training OR robotic)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, randomized_controlled_trial]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: motor_learning_neuroplasticity
+    title: "Apprentissage moteur et neuroplasticité"
+    objective: "Fondements de l'apprentissage moteur et de la neuroplasticité appliqués à la rééducation"
+    query: >-
+      (motor learning OR neuroplasticity)
+      AND (rehabilitation OR physical therapy)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, narrative_review]
+    priority: 3
+    frequency: monthly
+    active: true
+
+  - id: guillain_barre_rehab
+    title: "Rééducation dans le syndrome de Guillain-Barré"
+    objective: "Preuves sur la rééducation dans le syndrome de Guillain-Barré"
+    query: >-
+      ("Guillain-Barre Syndrome"[Mesh])
+      AND (rehabilitation OR physiotherapy)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, guideline]
+    priority: 3
+    frequency: monthly
+    active: true

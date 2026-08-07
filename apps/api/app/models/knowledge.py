@@ -111,8 +111,31 @@ class KnowledgeDocument(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     # vérification (Crossref/NCBI) et le dédoublonnage.
     doi: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
     pmid: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    pmcid: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
     pedro_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    pedro_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    dita_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
     issn: Mapped[str | None] = mapped_column(String(20), nullable=True)
+
+    # Taxonomie et classification (base de connaissances, sections 11-14,
+    # 17) — jamais attribuées par le LLM (section 22) : voir
+    # `app.taxonomy.classify_document`, purement déterministe par mots-clés.
+    original_title: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    subspecialty: Mapped[str | None] = mapped_column(String(120), nullable=True, index=True)
+    vestibular_priority: Mapped[bool] = mapped_column(
+        Boolean, default=False, nullable=False, index=True
+    )
+    mesh_terms: Mapped[list[str] | None] = mapped_column(ARRAY(String), nullable=True)
+    keywords: Mapped[list[str] | None] = mapped_column(ARRAY(String), nullable=True)
+    discovery_source: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
+    # Droits et disponibilité du texte (section 6/20) — un résumé seul
+    # (`full_text_available=False`) ne doit jamais être présenté comme une
+    # analyse du texte intégral (voir `app.rag.system_prompt`).
+    full_text_available: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    open_access: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    licence: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    copyright_status: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     # Hiérarchie et métadonnées d'évaluation de la preuve (sections 2, 13).
     source_priority: Mapped[SourcePriorityLevel] = mapped_column(
@@ -161,6 +184,9 @@ class KnowledgeDocument(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     provenance: Mapped["SourceProvenance"] = relationship(
         back_populates="document", uselist=False, cascade="all, delete-orphan"
+    )
+    external_references: Mapped[list["ExternalReference"]] = relationship(
+        back_populates="document", cascade="all, delete-orphan"
     )
 
 

@@ -58,7 +58,7 @@ async def hybrid_search(
     lexical_ranked_ids = [str(row.id) for row in lexical_rows]
 
     embedder = get_embedding_provider()
-    [query_vector] = await embedder.embed([query])
+    [query_vector] = await embedder.embed([query], input_type="query")
 
     vector_stmt = (
         select(

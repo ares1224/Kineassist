@@ -20,9 +20,12 @@ from app.models.knowledge import KnowledgeChunk, KnowledgeDocument
 from app.models.sources import TrustedSourceDomain
 from app.models.user import User
 from app.schemas.admin import DocumentOut
+from app.models.sources import OriginSource
 from app.schemas.sources import (
+    DitaImportRequest,
     DoiVerifyRequest,
     DoiVerifyResponse,
+    PedroImportRequest,
     PubMedCandidateOut,
     PubMedDiscoverRequest,
     PubMedDiscoverResponse,
@@ -30,7 +33,8 @@ from app.schemas.sources import (
     TrustedDomainCreate,
     TrustedDomainOut,
 )
-from app.services.ingestion import ingest_pubmed_article
+from app.services.dedup import find_existing_document
+from app.services.ingestion import ingest_manual_candidate, ingest_pubmed_article
 from app.sources.crossref.client import CrossrefClient
 from app.sources.pubmed.client import PubMedClient
 
@@ -148,6 +152,133 @@ async def import_pubmed_article(
     ).scalar_one()
     data = DocumentOut.model_validate(document, from_attributes=True)
     return data.model_copy(update={"chunk_count": chunk_count})
+
+
+@router.post("/import/pedro", response_model=DocumentOut, status_code=status.HTTP_201_CREATED)
+async def import_pedro_record(
+    payload: PedroImportRequest,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Import contrôlé PEDro (section 9) : aucun scraping — l'administrateur
+    saisit les champs affichés sur la notice PEDro qu'il consulte. Le DOI,
+    s'il est fourni, est vérifié via Crossref avant création ; un échec de
+    vérification n'empêche pas l'import (la notice PEDro reste la source),
+    mais est consigné comme avertissement.
+    """
+    existing = await find_existing_document(
+        db, doi=payload.doi, pmid=payload.pmid, pedro_id=payload.pedro_id, title=payload.title
+    )
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Document déjà connu (id={existing.id}) — voir document existant plutôt que réimporter.",
+        )
+
+    doi_warning = None
+    if payload.doi:
+        client = CrossrefClient(contact_email=settings.ncbi_contact_email or None)
+        try:
+            work = await client.verify_doi(payload.doi)
+            if work is None:
+                doi_warning = "DOI introuvable sur Crossref au moment de l'import."
+        except Exception:  # noqa: BLE001 — la vérification est un bonus, pas un blocage
+            doi_warning = "Vérification Crossref du DOI indisponible au moment de l'import."
+        finally:
+            await client.aclose()
+
+    document = await ingest_manual_candidate(
+        db,
+        source_id=payload.source_id,
+        title=payload.title,
+        authors=payload.authors,
+        specialty=payload.specialty,
+        official_url=payload.url,
+        origin_source=OriginSource.PEDRO,
+        domain="pedro.org.au",
+        doi=payload.doi,
+        pmid=payload.pmid,
+        pedro_id=payload.pedro_id,
+        pedro_score=payload.pedro_score,
+        publication_type=payload.publication_type,
+        anatomical_region=payload.body_part,
+        pathology=payload.problem,
+        intervention=payload.intervention,
+        subspecialty=payload.subdiscipline,
+        extra_notes=(
+            f"Catégorie PEDro : {payload.category}" if payload.category else None
+        ),
+    )
+    if doi_warning:
+        document.extraction_warning = f"{document.extraction_warning} {doi_warning}"
+        await db.commit()
+        await db.refresh(document)
+
+    log_event(
+        "pedro_record_imported", document_id=str(document.id), pedro_id=payload.pedro_id,
+        admin_id=str(admin.id),
+    )
+    data = DocumentOut.model_validate(document, from_attributes=True)
+    return data.model_copy(update={"chunk_count": 1})
+
+
+@router.post("/import/dita", response_model=DocumentOut, status_code=status.HTTP_201_CREATED)
+async def import_dita_record(
+    payload: DitaImportRequest,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Import contrôlé DiTA (section 9) : même politique que `import_pedro_record`."""
+    existing = await find_existing_document(
+        db, doi=payload.doi, pmid=payload.pmid, dita_id=payload.dita_id, title=payload.title
+    )
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Document déjà connu (id={existing.id}) — voir document existant plutôt que réimporter.",
+        )
+
+    doi_warning = None
+    if payload.doi:
+        client = CrossrefClient(contact_email=settings.ncbi_contact_email or None)
+        try:
+            work = await client.verify_doi(payload.doi)
+            if work is None:
+                doi_warning = "DOI introuvable sur Crossref au moment de l'import."
+        except Exception:  # noqa: BLE001
+            doi_warning = "Vérification Crossref du DOI indisponible au moment de l'import."
+        finally:
+            await client.aclose()
+
+    document = await ingest_manual_candidate(
+        db,
+        source_id=payload.source_id,
+        title=payload.title,
+        authors=payload.authors,
+        specialty=payload.specialty,
+        official_url=payload.url,
+        origin_source=OriginSource.OTHER,
+        domain="dita.org.au",
+        doi=payload.doi,
+        pmid=payload.pmid,
+        dita_id=payload.dita_id,
+        pathology=payload.condition,
+        intervention=payload.diagnostic_test,
+        extra_notes=(
+            f"Test diagnostique étudié : {payload.diagnostic_test}" if payload.diagnostic_test else None
+        ),
+    )
+    if doi_warning:
+        document.extraction_warning = f"{document.extraction_warning} {doi_warning}"
+        await db.commit()
+        await db.refresh(document)
+
+    log_event(
+        "dita_record_imported", document_id=str(document.id), dita_id=payload.dita_id,
+        admin_id=str(admin.id),
+    )
+    data = DocumentOut.model_validate(document, from_attributes=True)
+    return data.model_copy(update={"chunk_count": 1})
 
 
 # --- Liste blanche de domaines de confiance (section 9) ---

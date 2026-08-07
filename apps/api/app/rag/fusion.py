@@ -67,24 +67,38 @@ class Reranker:
 
 
 class MockReranker(Reranker):
-    """Reranker déterministe par recouvrement lexical (score de Jaccard pondéré).
+    """Reranker déterministe combinant similarité vectorielle et recouvrement
+    lexical (score de Jaccard pondéré).
 
-    Clairement identifié comme mock : suffisant pour ordonner des candidats
-    de façon reproductible en développement/test. À remplacer par un vrai
-    cross-encoder (ex: bge-reranker, Cohere Rerank) en implémentant `Reranker`.
+    On retient le meilleur des deux signaux plutôt qu'une moyenne : un
+    passage peut être pertinent soit par forte similarité sémantique
+    (`chunk.vector_score`, déjà calculée par `hybrid_search` avec le
+    fournisseur d'embeddings configuré — avec un fournisseur réel comme
+    Voyage, capture le lien entre une requête en français et un passage en
+    anglais, ce qu'un recouvrement de mots ne peut pas faire), soit par forte
+    correspondance lexicale exacte (terminologie partagée), sans que l'un
+    doive être dilué par la faiblesse de l'autre. Un chunk sans embedding
+    (candidat trouvé uniquement par recherche lexicale, ou fournisseur mock)
+    retombe naturellement sur le seul signal lexical.
+
+    Toujours identifié comme mock au sens où ce n'est pas un vrai
+    cross-encoder (ex: bge-reranker, Cohere Rerank) : à remplacer si un
+    besoin de précision supérieure se fait sentir, en implémentant
+    `Reranker`.
     """
 
     def score(self, query: str, chunks: list[RetrievedChunk]) -> list[RetrievedChunk]:
         query_words = significant_words(query)
         for chunk in chunks:
             chunk_words = significant_words(chunk.content)
-            if not query_words or not chunk_words:
-                chunk.rerank_score = 0.0
-                continue
-            overlap = query_words & chunk_words
-            jaccard = len(overlap) / len(query_words | chunk_words)
-            coverage = len(overlap) / len(query_words)
-            chunk.rerank_score = round(0.4 * jaccard + 0.6 * coverage, 4)
+            if query_words and chunk_words:
+                overlap = query_words & chunk_words
+                jaccard = len(overlap) / len(query_words | chunk_words)
+                coverage = len(overlap) / len(query_words)
+                lexical_component = 0.4 * jaccard + 0.6 * coverage
+            else:
+                lexical_component = 0.0
+            chunk.rerank_score = round(max(0.7 * chunk.vector_score, lexical_component), 4)
         return sorted(chunks, key=lambda c: c.rerank_score, reverse=True)
 
 
@@ -102,7 +116,7 @@ class SelectionResult:
 def select_top_passages(
     reranked_chunks: list[RetrievedChunk],
     max_passages: int = 5,
-    min_rerank_score: float = 0.12,
+    min_rerank_score: float = 0.25,
 ) -> SelectionResult:
     """Sélectionne les passages à transmettre au LLM, ou décide l'abstention.
 

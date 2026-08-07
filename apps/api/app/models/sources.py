@@ -13,7 +13,7 @@ from __future__ import annotations
 import enum
 import uuid
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -57,6 +57,7 @@ class TrustedSourceDomain(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 class OriginSource(str, enum.Enum):
     MANUAL_UPLOAD = "manual_upload"
     PUBMED = "pubmed"
+    EUROPE_PMC = "europe_pmc"
     PEDRO = "pedro"
     COCHRANE = "cochrane"
     CROSSREF = "crossref"
@@ -108,6 +109,39 @@ class SourceProvenance(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     admin_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     document: Mapped["KnowledgeDocument"] = relationship(back_populates="provenance")
+
+
+class ExternalReferenceType(str, enum.Enum):
+    """Base externe dans laquelle un document est référencé (section 18) —
+    un même article indexé simultanément dans PubMed, Europe PMC et PEDro
+    doit rester un seul `KnowledgeDocument` avec plusieurs lignes ici,
+    jamais trois documents distincts.
+    """
+
+    PUBMED = "pubmed"
+    EUROPE_PMC = "europe_pmc"
+    PEDRO = "pedro"
+    DITA = "dita"
+    CROSSREF = "crossref"
+    INSTITUTIONAL = "institutional"
+
+
+class ExternalReference(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    __tablename__ = "external_references"
+    __table_args__ = (
+        UniqueConstraint("source_type", "external_id", name="uq_external_reference_source_id"),
+    )
+
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("knowledge_documents.id", ondelete="CASCADE"), nullable=False
+    )
+    source_type: Mapped[ExternalReferenceType] = mapped_column(
+        pg_enum(ExternalReferenceType, "external_reference_type"), nullable=False
+    )
+    external_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+
+    document: Mapped["KnowledgeDocument"] = relationship(back_populates="external_references")
 
 
 class DocumentRetraction(UUIDPrimaryKeyMixin, TimestampMixin, Base):
