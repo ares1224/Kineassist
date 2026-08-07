@@ -110,7 +110,12 @@ async def run_query_pubmed(db: AsyncSession, query: QueryCatalogEntry, max_resul
             await db.commit()
 
         await finish_run(db, run, AcquisitionRunStatus.COMPLETED)
-    except Exception as exc:  # noqa: BLE001 — on veut consigner puis relancer plus haut
+    except Exception as exc:  # noqa: BLE001 — on isole l'échec à cette requête, la campagne continue
+        # Une exception pendant flush/commit laisse la session en état "pending rollback" :
+        # tout nouvel appel (y compris `finish_run`) échouerait avec `PendingRollbackError`
+        # sans ce rollback explicite, masquant l'erreur d'origine et interrompant toute la
+        # campagne au lieu de la seule requête en cause.
+        await db.rollback()
         await finish_run(db, run, AcquisitionRunStatus.FAILED, error_message=str(exc))
         summary.errors.append(f"[pubmed:{query.id}] {exc}")
     finally:

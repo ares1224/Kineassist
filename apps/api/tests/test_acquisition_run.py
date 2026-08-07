@@ -189,3 +189,68 @@ async def test_candidate_never_directly_validated_by_acquisition(db_session, mon
     ).scalar_one()
     assert doc.status != DocumentStatus.VALIDATED
     assert doc.validated_by_user_id is None
+
+
+async def test_run_query_pubmed_handles_long_publication_type_list(db_session, monkeypatch):
+    """Régression : un vrai article PubMed peut lister de nombreux types de
+    publication (ex. « Journal Article, Practice Guideline, Research
+    Support, N.I.H., Extramural, Systematic Review »), dépassant largement
+    ce qu'un jeu de données de démonstration laisse supposer."""
+    long_types = [
+        "Journal Article", "Practice Guideline", "Research Support, N.I.H., Extramural",
+        "Research Support, Non-U.S. Gov't", "Systematic Review", "Review",
+        "Multicenter Study", "Comparative Study", "Meta-Analysis",
+    ]
+    article = _PUBMED_ARTICLE.model_copy(
+        update={"pmid": "55555555", "publication_types": long_types}
+    )
+    joined = ", ".join(long_types)
+    assert len(joined) > 120  # confirme que ce cas dépasse bien l'ancienne limite de colonne
+
+    async def fake_search_and_fetch(self, query, retmax=20):
+        return [article]
+
+    monkeypatch.setattr(run_module.PubMedClient, "search_and_fetch", fake_search_and_fetch)
+
+    summary = run_module.AcquisitionSummary()
+    await run_module.run_query_pubmed(db_session, _VESTIBULAR_QUERY, 20, summary)
+
+    assert summary.errors == []
+    assert summary.candidates_created == 1
+
+    doc = (
+        await db_session.execute(select(KnowledgeDocument).where(KnowledgeDocument.pmid == "55555555"))
+    ).scalar_one()
+    assert doc.publication_type == joined
+
+
+async def test_run_query_pubmed_recovers_from_ingestion_failure(db_session, monkeypatch):
+    """Régression : une erreur sur un candidat (ex. contrainte base de
+    données) ne doit ni faire planter tout le processus d'acquisition, ni
+    laisser la session dans un état qui empêche toute opération suivante
+    (`PendingRollbackError` si le `rollback()` après échec est oublié)."""
+    async def fake_search_and_fetch(self, query, retmax=20):
+        return [_PUBMED_ARTICLE]
+
+    async def failing_ingest(*args, **kwargs):
+        raise RuntimeError("échec simulé d'ingestion")
+
+    monkeypatch.setattr(run_module.PubMedClient, "search_and_fetch", fake_search_and_fetch)
+    monkeypatch.setattr(run_module, "ingest_pubmed_article", failing_ingest)
+
+    summary = run_module.AcquisitionSummary()
+    await run_module.run_query_pubmed(db_session, _VESTIBULAR_QUERY, 20, summary)  # ne doit pas lever
+
+    assert len(summary.errors) == 1
+    assert "échec simulé d'ingestion" in summary.errors[0]
+
+    run = (
+        await db_session.execute(
+            select(AcquisitionRun).where(AcquisitionRun.query_id == "test_vestibular_uvh")
+        )
+    ).scalar_one()
+    assert run.status == AcquisitionRunStatus.FAILED
+
+    # La session doit être réutilisable ensuite (rollback a bien été effectué).
+    doc_count = (await db_session.execute(select(KnowledgeDocument))).scalars().all()
+    assert doc_count == []  # rien n'a été créé, et la requête ci-dessus n'a pas levé d'exception

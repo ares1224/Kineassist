@@ -141,7 +141,7 @@ class KnowledgeDocument(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     source_priority: Mapped[SourcePriorityLevel] = mapped_column(
         pg_enum(SourcePriorityLevel, "source_priority_level"), default=SourcePriorityLevel.UNKNOWN
     )
-    publication_type: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    publication_type: Mapped[str | None] = mapped_column(String(512), nullable=True)
     study_design: Mapped[str | None] = mapped_column(String(120), nullable=True)
     sample_size: Mapped[int | None] = mapped_column(Integer, nullable=True)
     intervention: Mapped[str | None] = mapped_column(String(512), nullable=True)
