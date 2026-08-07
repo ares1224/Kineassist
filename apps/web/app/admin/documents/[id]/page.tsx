@@ -42,6 +42,19 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
     }
   }
 
+  async function handleReject() {
+    if (!window.confirm("Rejeter ce document ? Il ne sera plus jamais utilisé en génération.")) {
+      return;
+    }
+    setBusy(true);
+    try {
+      const updated = await api.post<KnowledgeDocument>(`/admin/documents/${id}/reject`);
+      setDocument(updated);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!document) return <p className="text-sm text-(--color-text-muted)">Chargement…</p>;
 
   return (
@@ -99,6 +112,11 @@ export default function DocumentDetailPage({ params }: { params: Promise<{ id: s
         {document.status !== "archived" && (
           <Button onClick={handleArchive} disabled={busy} variant="secondary">
             Archiver
+          </Button>
+        )}
+        {document.status !== "rejected" && document.status !== "validated" && (
+          <Button onClick={handleReject} disabled={busy} variant="danger">
+            Supprimer
           </Button>
         )}
       </div>

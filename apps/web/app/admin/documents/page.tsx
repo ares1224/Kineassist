@@ -11,11 +11,22 @@ import { STATUS_LABEL, STATUS_TONE } from "@/lib/document-status";
 import { EVIDENCE_LEVELS, SPECIALTIES } from "@/lib/specialties";
 import type { KnowledgeDocument, KnowledgeSource } from "@/lib/types";
 
+const PENDING_STATUSES = new Set<KnowledgeDocument["status"]>([
+  "discovered",
+  "metadata_pending",
+  "downloaded",
+  "parsed",
+  "quality_check",
+  "clinical_review",
+  "draft",
+]);
+
 export default function DocumentsPage() {
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([]);
   const [sources, setSources] = useState<KnowledgeSource[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [form, setForm] = useState({
     source_id: "",
     title: "",
@@ -35,6 +46,33 @@ export default function DocumentsPage() {
     loadDocuments();
     void api.get<KnowledgeSource[]>("/admin/sources").then(setSources);
   }, []);
+
+  async function handleValidate(id: string) {
+    setBusyId(id);
+    try {
+      const updated = await api.post<KnowledgeDocument>(`/admin/documents/${id}/validate`);
+      setDocuments((docs) => docs.map((d) => (d.id === id ? updated : d)));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Échec de la validation.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleReject(id: string) {
+    if (!window.confirm("Rejeter ce document ? Il ne sera plus jamais utilisé en génération.")) {
+      return;
+    }
+    setBusyId(id);
+    try {
+      const updated = await api.post<KnowledgeDocument>(`/admin/documents/${id}/reject`);
+      setDocuments((docs) => docs.map((d) => (d.id === id ? updated : d)));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Échec du rejet.");
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   async function handleUpload(e: FormEvent) {
     e.preventDefault();
@@ -156,20 +194,34 @@ export default function DocumentsPage() {
 
       <Card className="divide-y divide-(--color-border)">
         {documents.map((doc) => (
-          <Link
-            key={doc.id}
-            href={`/admin/documents/${doc.id}`}
-            className="flex items-center justify-between gap-3 p-3 text-sm hover:bg-(--color-surface-muted)"
-          >
-            <div className="min-w-0">
+          <div key={doc.id} className="flex items-center justify-between gap-3 p-3 text-sm">
+            <Link
+              href={`/admin/documents/${doc.id}`}
+              className="min-w-0 flex-1 hover:opacity-80"
+            >
               <p className="truncate font-medium">{doc.title}</p>
               <p className="truncate text-xs text-(--color-text-muted)">
                 {doc.specialty} · {doc.chunk_count} passage(s)
                 {doc.extraction_warning ? " · ⚠ extraction incomplète" : ""}
               </p>
-            </div>
+            </Link>
             <Badge tone={STATUS_TONE[doc.status]}>{STATUS_LABEL[doc.status]}</Badge>
-          </Link>
+            {PENDING_STATUSES.has(doc.status) && (
+              <div className="flex shrink-0 gap-2">
+                <Button size="sm" onClick={() => handleValidate(doc.id)} disabled={busyId === doc.id}>
+                  Valider
+                </Button>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  onClick={() => handleReject(doc.id)}
+                  disabled={busyId === doc.id}
+                >
+                  Supprimer
+                </Button>
+              </div>
+            )}
+          </div>
         ))}
         {documents.length === 0 && (
           <p className="p-3 text-sm text-(--color-text-muted)">Aucun document importé.</p>

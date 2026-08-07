@@ -132,6 +132,11 @@ async def archive_document(db: AsyncSession, document: KnowledgeDocument) -> Non
     await db.commit()
 
 
+async def reject_document(db: AsyncSession, document: KnowledgeDocument) -> None:
+    document.status = DocumentStatus.REJECTED
+    await db.commit()
+
+
 def _study_design_from_publication_types(publication_types: list[str]) -> str | None:
     lowered = {t.lower() for t in publication_types}
     if "meta-analysis" in lowered:

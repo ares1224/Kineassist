@@ -26,7 +26,7 @@ from app.schemas.admin import (
     TestQueryResponse,
     TestQueryResultItem,
 )
-from app.services.ingestion import archive_document, ingest_document, validate_document
+from app.services.ingestion import archive_document, ingest_document, reject_document, validate_document
 
 router = APIRouter(prefix="/admin/documents", tags=["admin-documents"])
 sources_router = APIRouter(prefix="/admin/sources", tags=["admin-sources"])
@@ -200,6 +200,27 @@ async def archive(
     document = await _get_document_or_404(db, document_id)
     await archive_document(db, document)
     log_event("document_archived", document_id=str(document.id), admin_id=str(admin.id))
+    chunk_count = (
+        await db.execute(
+            select(func.count(KnowledgeChunk.id)).where(KnowledgeChunk.document_id == document.id)
+        )
+    ).scalar_one()
+    return _document_out(document, chunk_count)
+
+
+@router.post("/{document_id}/reject", response_model=DocumentOut)
+async def reject(
+    document_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """Rejette un document candidat (section 11) : il reste tracé en base
+    (checksum/PMID) pour ne pas être re-proposé par un futur passage
+    d'acquisition, mais n'est plus jamais éligible à la génération.
+    """
+    document = await _get_document_or_404(db, document_id)
+    await reject_document(db, document)
+    log_event("document_rejected", document_id=str(document.id), admin_id=str(admin.id))
     chunk_count = (
         await db.execute(
             select(func.count(KnowledgeChunk.id)).where(KnowledgeChunk.document_id == document.id)
