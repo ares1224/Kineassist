@@ -6,6 +6,7 @@ import { ThumbsDown, ThumbsUp, User as UserIcon } from "lucide-react";
 import { useState } from "react";
 
 import { DocumentationLevelBadge } from "@/components/documentation-level-badge";
+import { MarkdownErrorBoundary } from "@/components/markdown-error-boundary";
 import { remarkCitations } from "@/lib/remark-citations";
 import { cn } from "@/lib/utils";
 import type { Citation, Message } from "@/lib/types";
@@ -36,11 +37,16 @@ export function MessageBubble({
   onOpenCitation,
   onFeedback,
   feedbackGiven,
+  onRetry,
+  retryDisabled,
 }: {
   message: Message;
   onOpenCitation: (citation: Citation) => void;
   onFeedback?: (rating: "positive" | "negative") => void;
   feedbackGiven?: "positive" | "negative" | null;
+  /** Présent uniquement pour un message assistant en échec (section 22). */
+  onRetry?: () => void;
+  retryDisabled?: boolean;
 }) {
   const isUser = message.role === "user";
   const [hovered, setHovered] = useState(false);
@@ -73,24 +79,42 @@ export function MessageBubble({
           )}
         >
           <div className="markdown-body">
-            <ReactMarkdown
-              remarkPlugins={[remarkGfm, remarkCitations]}
-              components={
-                {
-                  citation: (props: { ref?: number }) => (
-                    <CitationChip ref={props.ref} citations={message.citations} onOpen={onOpenCitation} />
-                  ),
-                } as unknown as Components
-              }
-            >
-              {message.content}
-            </ReactMarkdown>
+            <MarkdownErrorBoundary fallbackText={message.content}>
+              <ReactMarkdown
+                remarkPlugins={[remarkGfm, remarkCitations]}
+                components={
+                  {
+                    citation: (props: { ref?: number }) => (
+                      <CitationChip ref={props.ref} citations={message.citations} onOpen={onOpenCitation} />
+                    ),
+                  } as unknown as Components
+                }
+              >
+                {message.content}
+              </ReactMarkdown>
+            </MarkdownErrorBoundary>
           </div>
         </div>
 
         {!isUser && message.documentation_level && (
           <div className="flex items-center gap-2 px-1">
             <DocumentationLevelBadge level={message.documentation_level} />
+          </div>
+        )}
+
+        {!isUser && message.status === "failed" && (
+          <div className="flex flex-col gap-1.5 rounded-lg border border-(--color-danger) bg-(--color-danger-bg) px-3 py-2 text-sm text-(--color-danger)">
+            <p>La réponse n&apos;a pas pu être générée.</p>
+            {onRetry && (
+              <button
+                type="button"
+                onClick={onRetry}
+                disabled={retryDisabled}
+                className="self-start rounded-md border border-(--color-danger) px-2 py-1 text-xs font-medium hover:bg-(--color-danger) hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Réessayer
+              </button>
+            )}
           </div>
         )}
 

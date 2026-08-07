@@ -60,11 +60,63 @@ export const api = {
 };
 
 export interface StreamHandlers {
-  onChunk: (text: string) => void;
+  /** Statut de progression avant tout texte ("retrieving" | "generating").
+   * `messageId` est déjà connu dès ce premier événement (section 27/28). */
+  onStatus: (status: string, messageId: string) => void;
+  onToken: (text: string) => void;
   onRevised: (content: string) => void;
-  onDone: (meta: { message_id: string; documentation_level: string | null; citations: unknown[] }) => void;
+  onCitations: (citations: unknown[]) => void;
+  onCompleted: (meta: { message_id: string; documentation_level: string | null }) => void;
   onBlocked: (info: { message: string; categories: string[] }) => void;
-  onError: (message: string) => void;
+  /** Erreur explicite renvoyée par le serveur (event "error"), distincte
+   * d'une simple coupure réseau (voir `onNetworkError`) — le serveur a
+   * identifié l'échec et a marqué le message `failed` en base. */
+  onServerError: (info: { message_id: string; retryable: boolean }) => void;
+  /** Échec de la requête elle-même (réseau, 4xx/5xx avant tout event SSE). */
+  onNetworkError: (message: string) => void;
+}
+
+async function _consumeEventStream(res: Response, handlers: StreamHandlers): Promise<void> {
+  if (!res.ok || !res.body) {
+    let message = `Erreur ${res.status}`;
+    try {
+      const body = await res.json();
+      message = body?.detail ?? message;
+    } catch {
+      // ignore
+    }
+    handlers.onNetworkError(message);
+    return;
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    let boundary: number;
+    while ((boundary = buffer.indexOf("\n\n")) !== -1) {
+      const rawEvent = buffer.slice(0, boundary);
+      buffer = buffer.slice(boundary + 2);
+      const eventMatch = /^event: (.+)$/m.exec(rawEvent);
+      const dataMatch = /^data: (.+)$/m.exec(rawEvent);
+      const eventName = eventMatch?.[1];
+      const rawData = dataMatch?.[1];
+      if (!eventName || !rawData) continue;
+      const data = JSON.parse(rawData);
+
+      if (eventName === "status") handlers.onStatus(data.status, data.message_id);
+      else if (eventName === "token") handlers.onToken(data.content);
+      else if (eventName === "revised") handlers.onRevised(data.content);
+      else if (eventName === "citations") handlers.onCitations(data.citations ?? []);
+      else if (eventName === "completed") handlers.onCompleted(data);
+      else if (eventName === "error") handlers.onServerError(data);
+    }
+  }
 }
 
 export async function sendMessageStream(
@@ -92,41 +144,41 @@ export async function sendMessageStream(
     }
   }
 
-  if (!res.ok || !res.body) {
-    let message = `Erreur ${res.status}`;
-    try {
-      const body = await res.json();
-      message = body?.detail ?? message;
-    } catch {
-      // ignore
-    }
-    handlers.onError(message);
-    return;
-  }
+  await _consumeEventStream(res, handlers);
+}
 
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
+/** Régénère uniquement la réponse d'un message assistant en échec (section
+ * 22) — même protocole SSE que `sendMessageStream`, sans créer de nouveau
+ * message utilisateur. */
+export async function retryMessageStream(
+  conversationId: string,
+  messageId: string,
+  handlers: StreamHandlers,
+  signal?: AbortSignal
+): Promise<void> {
+  const res = await fetch(`${API_URL}/conversations/${conversationId}/messages/${messageId}/retry`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "x-kineassist-client": "1" },
+    signal,
+  });
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
+  await _consumeEventStream(res, handlers);
+}
 
-    let boundary: number;
-    while ((boundary = buffer.indexOf("\n\n")) !== -1) {
-      const rawEvent = buffer.slice(0, boundary);
-      buffer = buffer.slice(boundary + 2);
-      const eventMatch = /^event: (.+)$/m.exec(rawEvent);
-      const dataMatch = /^data: (.+)$/m.exec(rawEvent);
-      const eventName = eventMatch?.[1];
-      const rawData = dataMatch?.[1];
-      if (!eventName || !rawData) continue;
-      const data = JSON.parse(rawData);
+export interface RawMessage {
+  id: string;
+  role: "user" | "assistant" | "system";
+  content: string;
+  documentation_level: string | null;
+  citations: unknown[] | null;
+  status: "pending" | "generating" | "completed" | "failed";
+  created_at: string;
+}
 
-      if (eventName === "chunk") handlers.onChunk(data.text);
-      else if (eventName === "revised") handlers.onRevised(data.content);
-      else if (eventName === "done") handlers.onDone(data);
-    }
-  }
+/** Filet de sécurité (section 28) : récupère l'état final d'un message
+ * précis directement depuis le serveur — utilisé quand le flux SSE a été
+ * interrompu ou manqué (la base de données reste la source de vérité). */
+export function getMessage(conversationId: string, messageId: string) {
+  return api.get<RawMessage>(`/conversations/${conversationId}/messages/${messageId}`);
 }
