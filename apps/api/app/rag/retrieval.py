@@ -24,13 +24,24 @@ from app.rag.fusion import RetrievedChunk, reciprocal_rank_fusion
 
 def _apply_eligibility_filters(stmt):
     """Un document n'est utilisable en génération que si : validé (ou
-    indexé), non rétracté, et actif (section 36/40 du cahier des charges) —
-    ce filtre est non contournable, appliqué à chaque requête de recherche.
+    indexé), non rétracté, actif (section 36/40 du cahier des charges), et
+    — pour une guideline remplacée par une version plus récente confirmée —
+    la version courante (section 10 du cahier des charges « versioning » :
+    le RAG clinique par défaut ne doit pas s'appuyer sur une ancienne
+    guideline quand une version actuelle existe ; l'ancienne reste en base
+    pour l'historique/l'audit, simplement hors de ce filtre). Un chunk
+    individuel désactivé (`is_active`/`is_retrievable=False`, ex. header/
+    footer répétitif ou doublon, section 20/23) est également exclu, sans
+    jamais être supprimé — les citations historiques restent valides.
+    Ce filtre est non contournable, appliqué à chaque requête de recherche.
     """
     return stmt.where(
         KnowledgeDocument.status.in_(USABLE_IN_RETRIEVAL_STATUSES),
         KnowledgeDocument.is_retracted.is_(False),
         KnowledgeDocument.is_active.is_(True),
+        KnowledgeDocument.is_current.is_(True),
+        KnowledgeChunk.is_active.is_(True),
+        KnowledgeChunk.is_retrievable.is_(True),
     )
 
 

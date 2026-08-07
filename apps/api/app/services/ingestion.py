@@ -25,7 +25,9 @@ from app.models.sources import AcquisitionMethod, ExternalReferenceType, OriginS
 from app.rag.chunking import chunk_document
 from app.rag.embeddings import get_embedding_provider
 from app.rag.extraction import extract
+from app.knowledge.chunk_hashing import compute_content_hash, compute_normalized_hash
 from app.services.dedup import register_external_reference
+from app.services.metadata_provenance import record_field_provenance
 from app.sources.europe_pmc.models import EuropePmcArticle
 from app.sources.pubmed.models import PubMedArticle
 from app.taxonomy.vestibular import VestibularMetadata
@@ -114,6 +116,8 @@ async def ingest_document(
                     content=spec.content,
                     token_count=spec.token_count,
                     embedding=vector,
+                    content_hash=compute_content_hash(spec.content),
+                    normalized_content_hash=compute_normalized_hash(spec.content),
                 )
             )
 
@@ -278,6 +282,32 @@ async def ingest_pubmed_article(
         external_id=article.pmid, url=article.pubmed_url,
     )
 
+    await record_field_provenance(
+        db, document_id=document.id, field_name="pmid", field_value=article.pmid,
+        source_provider=OriginSource.PUBMED, source_url=article.pubmed_url,
+    )
+    if article.doi:
+        await record_field_provenance(
+            db, document_id=document.id, field_name="doi", field_value=article.doi,
+            source_provider=OriginSource.PUBMED, source_url=article.pubmed_url,
+        )
+    await record_field_provenance(
+        db, document_id=document.id, field_name="title", field_value=article.title,
+        source_provider=OriginSource.PUBMED, source_url=article.pubmed_url,
+    )
+    if article.publication_date:
+        await record_field_provenance(
+            db, document_id=document.id, field_name="publication_date",
+            field_value=article.publication_date.isoformat(),
+            source_provider=OriginSource.PUBMED, source_url=article.pubmed_url,
+        )
+    if article.publication_types:
+        await record_field_provenance(
+            db, document_id=document.id, field_name="publication_type",
+            field_value=", ".join(article.publication_types),
+            source_provider=OriginSource.PUBMED, source_url=article.pubmed_url,
+        )
+
     if not article.is_retracted:
         chunk_specs = chunk_document(markdown_text)
         if chunk_specs:
@@ -294,6 +324,8 @@ async def ingest_pubmed_article(
                         content=spec.content,
                         token_count=spec.token_count,
                         embedding=vector,
+                        content_hash=compute_content_hash(spec.content),
+                        normalized_content_hash=compute_normalized_hash(spec.content),
                     )
                 )
 
@@ -407,6 +439,37 @@ async def ingest_europe_pmc_article(
             external_id=article.pmid, url=f"https://pubmed.ncbi.nlm.nih.gov/{article.pmid}/",
         )
 
+    if article.doi:
+        await record_field_provenance(
+            db, document_id=document.id, field_name="doi", field_value=article.doi,
+            source_provider=OriginSource.EUROPE_PMC, source_url=article.europepmc_url,
+        )
+    if article.pmid:
+        await record_field_provenance(
+            db, document_id=document.id, field_name="pmid", field_value=article.pmid,
+            source_provider=OriginSource.EUROPE_PMC, source_url=article.europepmc_url,
+        )
+    if article.pmcid:
+        await record_field_provenance(
+            db, document_id=document.id, field_name="pmcid", field_value=article.pmcid,
+            source_provider=OriginSource.EUROPE_PMC, source_url=article.europepmc_url,
+        )
+    await record_field_provenance(
+        db, document_id=document.id, field_name="title", field_value=article.title,
+        source_provider=OriginSource.EUROPE_PMC, source_url=article.europepmc_url,
+    )
+    if article.licence:
+        await record_field_provenance(
+            db, document_id=document.id, field_name="license", field_value=article.licence,
+            source_provider=OriginSource.EUROPE_PMC, source_url=article.europepmc_url,
+        )
+    if article.publication_types:
+        await record_field_provenance(
+            db, document_id=document.id, field_name="publication_type",
+            field_value=", ".join(article.publication_types),
+            source_provider=OriginSource.EUROPE_PMC, source_url=article.europepmc_url,
+        )
+
     chunk_specs = chunk_document(markdown_text)
     if chunk_specs:
         embedder = get_embedding_provider()
@@ -422,6 +485,8 @@ async def ingest_europe_pmc_article(
                     content=spec.content,
                     token_count=spec.token_count,
                     embedding=vector,
+                    content_hash=compute_content_hash(spec.content),
+                    normalized_content_hash=compute_normalized_hash(spec.content),
                 )
             )
 
@@ -544,6 +609,8 @@ async def ingest_manual_candidate(
                     content=spec.content,
                     token_count=spec.token_count,
                     embedding=vector,
+                    content_hash=compute_content_hash(spec.content),
+                    normalized_content_hash=compute_normalized_hash(spec.content),
                 )
             )
 

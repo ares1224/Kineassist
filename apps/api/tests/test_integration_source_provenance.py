@@ -32,7 +32,8 @@ async def _make_source(db) -> KnowledgeSource:
 
 
 async def _make_document_with_chunk(
-    db, *, status: DocumentStatus, is_retracted: bool = False, is_active: bool = True, title: str
+    db, *, status: DocumentStatus, is_retracted: bool = False, is_active: bool = True,
+    is_current: bool = True, chunk_is_active: bool = True, chunk_is_retrievable: bool = True, title: str
 ) -> KnowledgeDocument:
     source = await _make_source(db)
     document = KnowledgeDocument(
@@ -43,6 +44,7 @@ async def _make_document_with_chunk(
         status=status,
         is_retracted=is_retracted,
         is_active=is_active,
+        is_current=is_current,
     )
     db.add(document)
     await db.flush()
@@ -56,6 +58,8 @@ async def _make_document_with_chunk(
             content="Contenu de test sur la tendinopathie de la coiffe des rotateurs.",
             token_count=10,
             embedding=vector,
+            is_active=chunk_is_active,
+            is_retrievable=chunk_is_retrievable,
         )
     )
     await db.commit()
@@ -103,6 +107,28 @@ async def test_validated_active_document_is_retrievable(db_session):
     results = await hybrid_search(db_session, "tendinopathie coiffe des rotateurs")
     assert len(results) == 1
     assert results[0].document_title == "Document valide"
+
+
+async def test_superseded_guideline_is_excluded_from_default_clinical_retrieval(db_session):
+    """Section 10 du cahier des charges « versioning » : le RAG clinique par
+    défaut ne doit pas s'appuyer sur une ancienne guideline remplacée."""
+    await _make_document_with_chunk(
+        db_session, status=DocumentStatus.VALIDATED, is_current=False,
+        title="Ancienne guideline remplacée",
+    )
+    results = await hybrid_search(db_session, "tendinopathie coiffe des rotateurs")
+    assert results == []
+
+
+async def test_disabled_chunk_is_excluded_but_document_stays_eligible(db_session):
+    """Section 20/65 : un chunk désactivé (header/footer/doublon) ne doit
+    plus être retrouvé, sans que le document dans son ensemble soit exclu."""
+    await _make_document_with_chunk(
+        db_session, status=DocumentStatus.VALIDATED, chunk_is_retrievable=False,
+        title="Document avec chunk désactivé",
+    )
+    results = await hybrid_search(db_session, "tendinopathie coiffe des rotateurs")
+    assert results == []
 
 
 async def test_duplicate_pmid_import_is_rejected(db_session):

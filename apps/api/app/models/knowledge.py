@@ -2,7 +2,7 @@ import enum
 import uuid
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import ARRAY, JSON, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -66,6 +66,22 @@ class SourcePriorityLevel(str, enum.Enum):
     D_INDIVIDUAL_STUDY = "d_individual_study"  # RCT, cohortes, etc.
     E_CONSENSUS_EXPERT = "e_consensus_expert"
     UNKNOWN = "unknown"
+
+
+class GuidelineRelationConfidence(str, enum.Enum):
+    """Confiance dans une relation `supersedes_document_id` détectée
+    automatiquement (section 8 du cahier des charges « versioning »).
+
+    Seule `CONFIRMED` autorise un remplacement effectif du retrieval
+    clinique par défaut (section 10) ; `PROBABLE`/`MANUAL_REVIEW` restent
+    visibles à l'administrateur mais n'excluent pas encore l'ancienne
+    version tant qu'elles ne sont pas confirmées manuellement.
+    """
+
+    CONFIRMED = "confirmed"
+    PROBABLE = "probable"
+    MANUAL_REVIEW = "manual_review"
+    REJECTED = "rejected"
 
 
 class KnowledgeSource(UUIDPrimaryKeyMixin, TimestampMixin, Base):
@@ -185,6 +201,19 @@ class KnowledgeDocument(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     superseded_by_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("knowledge_documents.id", ondelete="SET NULL"), nullable=True
     )
+    # Versioning des guidelines (section 5-10 du cahier des charges
+    # « versioning ») — vient compléter supersedes_document_id/superseded_by_id
+    # ci-dessus plutôt que créer un second système : `guideline_family_id`
+    # regroupe toutes les versions d'une même famille (stable une fois
+    # attribué, généré à la première relation détectée dans la famille),
+    # `is_current` est ce que le RAG clinique filtre par défaut (section 10).
+    guideline_family_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
+    is_current: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    relation_confidence: Mapped[GuidelineRelationConfidence | None] = mapped_column(
+        pg_enum(GuidelineRelationConfidence, "guideline_relation_confidence"), nullable=True
+    )
+    relation_evidence: Mapped[list[str] | None] = mapped_column(ARRAY(String), nullable=True)
+    guideline_relation_review_required: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     extraction_warning: Mapped[str | None] = mapped_column(Text, nullable=True)
     raw_storage_path: Mapped[str | None] = mapped_column(String(1024), nullable=True)
@@ -221,5 +250,21 @@ class KnowledgeChunk(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     # tags cliniques dénormalisés pour filtrage rapide (population, région, etc.)
     clinical_tags: Mapped[list[str] | None] = mapped_column(ARRAY(String), nullable=True)
+
+    # Nettoyage/dédoublonnage chunk-level (section 13-20 du cahier des
+    # charges « chunks »). `content_hash` détecte les doublons exacts,
+    # `normalized_content_hash` (espaces/casse normalisés) les quasi-
+    # doublons — comparés uniquement AU SEIN d'un même document (section 18 :
+    # le dédoublonnage strict ne doit jamais fusionner deux documents
+    # scientifiques distincts qui citeraient la même phrase).
+    content_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    normalized_content_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    chunk_quality_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Ne jamais supprimer physiquement un chunk déjà cité historiquement
+    # (section 23) : le désactiver (`is_active=False`) et/ou l'exclure du
+    # retrieval (`is_retrievable=False`) préserve son identifiant pour les
+    # citations existantes tout en l'excluant des nouvelles réponses.
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    is_retrievable: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     document: Mapped["KnowledgeDocument"] = relationship(back_populates="chunks")

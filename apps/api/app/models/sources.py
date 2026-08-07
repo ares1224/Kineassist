@@ -59,9 +59,18 @@ class OriginSource(str, enum.Enum):
     PUBMED = "pubmed"
     EUROPE_PMC = "europe_pmc"
     PEDRO = "pedro"
+    DITA = "dita"
     COCHRANE = "cochrane"
     CROSSREF = "crossref"
+    PUBLISHER = "publisher"
     INSTITUTIONAL_URL = "institutional_url"
+    # Provenance d'une valeur de métadonnée individuelle (section 2 du
+    # cahier des charges « provenance ») plutôt que d'un document entier —
+    # utilisées uniquement sur `DocumentMetadataProvenance.source_provider`,
+    # jamais sur `SourceProvenance.origin_source` (provenance du document).
+    PDF_EXTRACTION = "pdf_extraction"
+    LLM_EXTRACTION = "llm_extraction"
+    LEGACY_UNKNOWN = "legacy_unknown"
     OTHER = "other"
 
 
@@ -109,6 +118,80 @@ class SourceProvenance(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     admin_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     document: Mapped["KnowledgeDocument"] = relationship(back_populates="provenance")
+
+
+class MetadataVerificationMethod(str, enum.Enum):
+    API_LOOKUP = "api_lookup"  # ex. requête Crossref/NCBI directe sur l'identifiant
+    LLM_ASSISTED = "llm_assisted"  # extraction assistée par LLM — jamais source primaire (section 2)
+    MANUAL = "manual"  # saisie/vérification humaine (admin)
+    UNKNOWN = "unknown"  # valeur historique dont la méthode n'a pas été enregistrée
+
+
+class MetadataConfidence(str, enum.Enum):
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+    UNKNOWN = "unknown"
+
+
+class DocumentMetadataProvenance(UUIDPrimaryKeyMixin, TimestampMixin, Base):
+    """Provenance champ par champ d'une métadonnée bibliographique (section 1
+    du cahier des charges « provenance / versioning / chunks »).
+
+    Distinct de `SourceProvenance` (une ligne par document, *comment* le
+    document a été acquis) : ici, une ligne par (document, champ, source) —
+    permet de savoir précisément d'où vient CHAQUE valeur (DOI, PMID,
+    licence...), de conserver les valeurs concurrentes en cas de désaccord
+    entre fournisseurs plutôt que d'écraser silencieusement, et de
+    distinguer une valeur vérifiée par API d'une valeur simplement assistée
+    par LLM (jamais considérée comme source de vérité primaire).
+
+    Au plus une ligne `is_primary=True` par (document_id, field_name) —
+    contrainte d'unicité partielle posée en migration (Postgres ne permet
+    pas d'exprimer "au plus un" avec une UniqueConstraint classique sur une
+    colonne booléenne partagée par plusieurs lignes).
+    """
+
+    __tablename__ = "document_metadata_provenance"
+    __table_args__ = (
+        UniqueConstraint(
+            "document_id", "field_name", "source_provider", "field_value",
+            name="uq_metadata_provenance_no_redundant_row",
+        ),
+    )
+
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("knowledge_documents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # Réservé pour une éventuelle table `document_versions` distincte à
+    # l'avenir — le versioning des guidelines actuel vit directement sur
+    # `KnowledgeDocument` (`supersedes_document_id`/`superseded_by_id`,
+    # section 6), donc toujours NULL aujourd'hui : ne pas y lire de sens.
+    document_version_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+
+    field_name: Mapped[str] = mapped_column(String(60), nullable=False, index=True)
+    field_value: Mapped[str] = mapped_column(Text, nullable=False)
+    normalized_value: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    source_provider: Mapped[OriginSource] = mapped_column(pg_enum(OriginSource, "origin_source"), nullable=False)
+    source_url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    external_identifier: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    verification_method: Mapped[MetadataVerificationMethod] = mapped_column(
+        pg_enum(MetadataVerificationMethod, "metadata_verification_method"),
+        default=MetadataVerificationMethod.UNKNOWN,
+    )
+    confidence_level: Mapped[MetadataConfidence | None] = mapped_column(
+        pg_enum(MetadataConfidence, "metadata_confidence"), nullable=True
+    )
+    # Valeur active/canonique pour ce champ à ce jour (section 3 : en cas de
+    # désaccord entre fournisseurs, les deux lignes sont conservées, une
+    # seule est `is_primary`). Ne signifie pas "vrai" au sens absolu — signifie
+    # "retenue selon la hiérarchie de priorité des sources", voir
+    # `app.services.metadata_provenance`.
+    is_primary: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    verified_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    document: Mapped["KnowledgeDocument"] = relationship()
 
 
 class ExternalReferenceType(str, enum.Enum):
