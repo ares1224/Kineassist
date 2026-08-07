@@ -285,13 +285,24 @@ aucune clé API n'est nécessaire : le pipeline complet (recherche, citations, a
 vérification, garde-fous) est exercable de bout en bout avec des réponses déterministes non
 cliniques, clairement identifiées comme mock dans le code.
 
-Pour brancher un fournisseur réel :
+Pour brancher un fournisseur réel — Anthropic (nécessite un moyen de paiement, facturation à
+l'usage) :
 
 ```bash
 # .env
 LLM_PROVIDER=anthropic
 ANTHROPIC_API_KEY=sk-ant-...
 LLM_MODEL=claude-sonnet-5
+```
+
+Ou Google Gemini (aistudio.google.com, palier gratuit ne nécessitant pas de carte bancaire au
+moment de l'écriture — à revérifier à l'inscription) :
+
+```bash
+# .env
+LLM_PROVIDER=gemini
+GEMINI_API_KEY=...
+LLM_MODEL=gemini-2.0-flash
 ```
 
 Le fournisseur d'embeddings mock (hash déterministe) ne capture aucune sémantique réelle : pour

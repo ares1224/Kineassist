@@ -4,11 +4,13 @@ fournisseur/modèle sans modifier le pipeline de génération.
 
 from __future__ import annotations
 
+import json
 import re
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 
 from app.config import get_settings
+from app.sources.http_client import new_http_client
 
 settings = get_settings()
 
@@ -112,6 +114,54 @@ class AnthropicLLMProvider(LLMProvider):
         return "".join(block.text for block in response.content if block.type == "text")
 
 
+class GeminiLLMProvider(LLMProvider):
+    """Fournisseur réel basé sur l'API Google Gemini (nécessite GEMINI_API_KEY).
+
+    Alternative à Anthropic ne nécessitant pas de moyen de paiement pour son
+    palier gratuit au moment de l'écriture (aistudio.google.com, compte
+    Google suffisant) — à revérifier à l'inscription, les conditions d'un
+    fournisseur tiers peuvent changer sans préavis.
+    """
+
+    BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
+
+    def __init__(self, api_key: str, model: str):
+        self._api_key = api_key
+        self._model = model
+        self._client = new_http_client(self.BASE_URL, timeout=60.0)
+
+    async def stream(self, system_prompt: str, user_prompt: str) -> AsyncIterator[str]:
+        payload = {
+            "system_instruction": {"parts": [{"text": system_prompt}]},
+            "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+        }
+        async with self._client.stream(
+            "POST",
+            f"/models/{self._model}:streamGenerateContent",
+            params={"alt": "sse", "key": self._api_key},
+            json=payload,
+        ) as response:
+            if response.status_code >= 400:
+                body = await response.aread()
+                raise RuntimeError(f"Gemini a répondu {response.status_code} : {body[:300]!r}")
+            async for line in response.aiter_lines():
+                if not line.startswith("data:"):
+                    continue
+                raw = line.removeprefix("data:").strip()
+                if not raw:
+                    continue
+                data = json.loads(raw)
+                for candidate in data.get("candidates", []):
+                    for part in candidate.get("content", {}).get("parts", []):
+                        text = part.get("text")
+                        if text:
+                            yield text
+
+    async def complete(self, system_prompt: str, user_prompt: str) -> str:
+        chunks = [chunk async for chunk in self.stream(system_prompt, user_prompt)]
+        return "".join(chunks)
+
+
 def get_llm_provider() -> LLMProvider:
     if settings.llm_provider == "mock":
         return MockLLMProvider()
@@ -119,4 +169,8 @@ def get_llm_provider() -> LLMProvider:
         if not settings.anthropic_api_key:
             raise RuntimeError("ANTHROPIC_API_KEY manquant alors que LLM_PROVIDER=anthropic")
         return AnthropicLLMProvider(settings.anthropic_api_key, settings.llm_model)
+    if settings.llm_provider == "gemini":
+        if not settings.gemini_api_key:
+            raise RuntimeError("GEMINI_API_KEY manquant alors que LLM_PROVIDER=gemini")
+        return GeminiLLMProvider(settings.gemini_api_key, settings.llm_model)
     raise NotImplementedError(f"Fournisseur LLM '{settings.llm_provider}' non implémenté.")
