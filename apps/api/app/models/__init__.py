@@ -1,3 +1,4 @@
+from app.models.acquisition import AcquisitionRun
 from app.models.events import FeedbackEvent, RetrievalEvent, SafetyEvent
 from app.models.knowledge import KnowledgeChunk, KnowledgeDocument, KnowledgeSource
 from app.models.message import Message
@@ -6,6 +7,7 @@ from app.models.sources import (
     CitationRecord,
     ClaimVerification,
     DocumentRetraction,
+    ExternalReference,
     SourceProvenance,
     TrustedSourceDomain,
 )
@@ -26,4 +28,6 @@ __all__ = [
     "DocumentRetraction",
     "ClaimVerification",
     "CitationRecord",
+    "ExternalReference",
+    "AcquisitionRun",
 ]

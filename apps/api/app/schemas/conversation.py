@@ -3,7 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from app.models.message import DocumentationLevel, MessageRole
+from app.models.message import DocumentationLevel, MessageRole, MessageStatus
 
 
 class ConversationOut(BaseModel):
@@ -42,6 +42,7 @@ class MessageOut(BaseModel):
     content: str
     documentation_level: DocumentationLevel | None = None
     citations: list[CitationOut] | None = None
+    status: MessageStatus = MessageStatus.COMPLETED
     created_at: datetime
 
     model_config = {"from_attributes": True}

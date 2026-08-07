@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     embedding_provider: str = "mock"
     embedding_model: str = "mock-embed-v1"
     embedding_dim: int = 384
+    voyage_api_key: str = ""
 
     reranker_provider: str = "mock"
 

@@ -8,14 +8,29 @@ import { ChatInput } from "@/components/chat-input";
 import { CitationPanel } from "@/components/citation-panel";
 import { MessageBubble } from "@/components/message-bubble";
 import { Sidebar } from "@/components/sidebar";
-import { api, sendMessageStream } from "@/lib/api";
+import { api, getMessage, retryMessageStream, sendMessageStream, type StreamHandlers } from "@/lib/api";
 import type { Citation, Conversation, ConversationDetail, Message } from "@/lib/types";
+
+// Si aucun événement SSE n'arrive pendant ce délai, on suppose le flux
+// bloqué (proxy, coupure réseau) et on bascule sur une vérification directe
+// du statut du message côté serveur plutôt que de laisser l'utilisateur
+// face à un indicateur figé indéfiniment (section 30).
+const WATCHDOG_TIMEOUT_MS = 12_000;
+const FALLBACK_POLL_INTERVAL_MS = 2_500;
+const FALLBACK_POLL_MAX_ATTEMPTS = 24; // ~60s
+
+const STATUS_LABELS: Record<string, string> = {
+  retrieving: "Recherche documentaire…",
+  generating: "Analyse…",
+};
 
 export function ChatView({ conversationId }: { conversationId: string | null }) {
   const router = useRouter();
   const [messages, setMessages] = useState<Message[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(Boolean(conversationId));
   const [streamingText, setStreamingText] = useState<string | null>(null);
+  const [statusLabel, setStatusLabel] = useState<string | null>(null);
+  const [slowNotice, setSlowNotice] = useState(false);
   const [sending, setSending] = useState(false);
   const [blockedNotice, setBlockedNotice] = useState<{ message: string; categories: string[] } | null>(
     null
@@ -23,7 +38,9 @@ export function ChatView({ conversationId }: { conversationId: string | null }) 
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
   const [activeCitation, setActiveCitation] = useState<Citation | null>(null);
   const [feedbackByMessage, setFeedbackByMessage] = useState<Record<string, "positive" | "negative">>({});
+  const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const scrollContainerRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!conversationId) {
@@ -37,16 +54,231 @@ export function ChatView({ conversationId }: { conversationId: string | null }) 
       .finally(() => setLoadingHistory(false));
   }, [conversationId]);
 
+  // Auto-scroll uniquement si l'utilisateur est déjà proche du bas — s'il a
+  // remonté pour relire un ancien message, on ne le force pas à revenir en
+  // bas (section 20).
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    const distanceFromBottom = container.scrollHeight - container.scrollTop - container.clientHeight;
+    if (distanceFromBottom < 200) {
+      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+      setShowScrollToBottom(false);
+    } else {
+      setShowScrollToBottom(true);
+    }
   }, [messages, streamingText]);
 
+  function scrollToBottom() {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    setShowScrollToBottom(false);
+  }
+
   // Suit toujours la dernière valeur affichée, pour être lue au moment de
-  // l'événement "done" sans dépendre d'une closure obsolète.
+  // l'événement "completed" sans dépendre d'une closure obsolète.
   const streamingContentRef = useRef("");
   useEffect(() => {
     streamingContentRef.current = streamingText ?? "";
   }, [streamingText]);
+
+  const watchdogTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pollCancelledRef = useRef(false);
+
+  function clearWatchdog() {
+    if (watchdogTimerRef.current) {
+      clearTimeout(watchdogTimerRef.current);
+      watchdogTimerRef.current = null;
+    }
+    pollCancelledRef.current = true;
+    setSlowNotice(false);
+  }
+
+  function finalizeCompletedMessage(
+    targetId: string,
+    assistantMessageId: string,
+    content: string,
+    documentationLevel: string | null,
+    citations: Citation[] | null,
+    replacingId?: string
+  ) {
+    setMessages((prev) => {
+      const withoutReplaced = replacingId ? prev.filter((m) => m.id !== replacingId) : prev;
+      return [
+        ...withoutReplaced,
+        {
+          id: assistantMessageId,
+          role: "assistant" as const,
+          content,
+          documentation_level: documentationLevel as Message["documentation_level"],
+          citations,
+          status: "completed" as const,
+          created_at: new Date().toISOString(),
+        },
+      ];
+    });
+  }
+
+  function markMessageFailed(assistantMessageId: string, partialContent: string, replacingId?: string) {
+    setMessages((prev) => {
+      const withoutReplaced = replacingId ? prev.filter((m) => m.id !== replacingId) : prev;
+      return [
+        ...withoutReplaced,
+        {
+          id: assistantMessageId,
+          role: "assistant" as const,
+          content: partialContent,
+          documentation_level: null,
+          citations: null,
+          status: "failed" as const,
+          created_at: new Date().toISOString(),
+        },
+      ];
+    });
+  }
+
+  // Filet de secours (section 28/30) : si aucun événement SSE n'arrive
+  // pendant WATCHDOG_TIMEOUT_MS, on interroge directement le serveur pour
+  // l'état final du message plutôt que de laisser l'interface figée — la
+  // base de données reste la source de vérité, jamais le flux lui-même.
+  function armWatchdog(targetId: string, assistantMessageId: string, replacingId?: string) {
+    pollCancelledRef.current = false;
+    watchdogTimerRef.current = setTimeout(async () => {
+      setSlowNotice(true);
+      for (let attempt = 0; attempt < FALLBACK_POLL_MAX_ATTEMPTS; attempt++) {
+        if (pollCancelledRef.current) return;
+        await new Promise((resolve) => setTimeout(resolve, FALLBACK_POLL_INTERVAL_MS));
+        if (pollCancelledRef.current) return;
+        try {
+          const message = await getMessage(targetId, assistantMessageId);
+          if (message.status === "completed") {
+            finalizeCompletedMessage(
+              targetId,
+              message.id,
+              message.content,
+              message.documentation_level,
+              (message.citations as Citation[] | null) ?? null,
+              replacingId
+            );
+            setSending(false);
+            setStreamingText(null);
+            setStatusLabel(null);
+            setSlowNotice(false);
+            return;
+          }
+          if (message.status === "failed") {
+            markMessageFailed(message.id, message.content, replacingId);
+            setSending(false);
+            setStreamingText(null);
+            setStatusLabel(null);
+            setSlowNotice(false);
+            return;
+          }
+        } catch {
+          // le prochain essai réessaiera ; ne pas abandonner sur un aléa réseau isolé
+        }
+      }
+      // Délai maximal dépassé sans résolution : on informe sans effacer l'historique.
+      setErrorNotice(
+        "La réponse prend anormalement longtemps. Actualisez la page dans quelques instants : " +
+          "si elle a été générée entre-temps, elle apparaîtra."
+      );
+      setSending(false);
+      setStreamingText(null);
+      setStatusLabel(null);
+      setSlowNotice(false);
+    }, WATCHDOG_TIMEOUT_MS);
+  }
+
+  function resetWatchdog(targetId: string, assistantMessageId: string, replacingId?: string) {
+    if (watchdogTimerRef.current) {
+      clearTimeout(watchdogTimerRef.current);
+    }
+    setSlowNotice(false);
+    armWatchdog(targetId, assistantMessageId, replacingId);
+  }
+
+  async function runStream(
+    targetId: string,
+    streamCall: (handlers: StreamHandlers) => Promise<void>,
+    options: { isNewConversation: boolean; replacingId?: string }
+  ) {
+    setSending(true);
+    setStreamingText("");
+    setStatusLabel(null);
+    let pendingCitations: Citation[] | null = null;
+    let assistantMessageId: string | null = null;
+
+    const handlers: StreamHandlers = {
+      onStatus: (s, messageId) => {
+        setStatusLabel(STATUS_LABELS[s] ?? null);
+        if (messageId && !assistantMessageId) {
+          assistantMessageId = messageId;
+          armWatchdog(targetId, assistantMessageId, options.replacingId);
+        }
+      },
+      onToken: (text) => {
+        setStreamingText((prev) => (prev ?? "") + text);
+        if (assistantMessageId) resetWatchdog(targetId, assistantMessageId, options.replacingId);
+      },
+      onRevised: (fullContent) => setStreamingText(fullContent),
+      onCitations: (citations) => {
+        pendingCitations = citations as Citation[];
+      },
+      onCompleted: (meta) => {
+        clearWatchdog();
+        assistantMessageId = meta.message_id;
+        finalizeCompletedMessage(
+          targetId,
+          meta.message_id,
+          streamingContentRef.current,
+          meta.documentation_level,
+          pendingCitations,
+          options.replacingId
+        );
+        setSending(false);
+        setStreamingText(null);
+        setStatusLabel(null);
+        if (options.isNewConversation) router.push(`/c/${targetId}`);
+      },
+      onBlocked: (info) => {
+        clearWatchdog();
+        setBlockedNotice(info);
+        setMessages((prev) => (options.replacingId ? prev : prev.slice(0, -1)));
+        setSending(false);
+        setStreamingText(null);
+        setStatusLabel(null);
+        if (options.isNewConversation) router.push(`/c/${targetId}`);
+      },
+      onServerError: (info) => {
+        clearWatchdog();
+        markMessageFailed(info.message_id, streamingContentRef.current, options.replacingId);
+        setSending(false);
+        setStreamingText(null);
+        setStatusLabel(null);
+        if (options.isNewConversation) router.push(`/c/${targetId}`);
+      },
+      onNetworkError: (message) => {
+        clearWatchdog();
+        setErrorNotice(message);
+        setSending(false);
+        setStreamingText(null);
+        setStatusLabel(null);
+      },
+    };
+
+    try {
+      await streamCall(handlers);
+    } catch {
+      clearWatchdog();
+      setErrorNotice(
+        "La connexion a été interrompue. Si la réponse a déjà été générée côté serveur, elle " +
+          "apparaîtra après actualisation de la page."
+      );
+      setSending(false);
+      setStreamingText(null);
+      setStatusLabel(null);
+    }
+  }
 
   async function handleSend(content: string) {
     setBlockedNotice(null);
@@ -57,9 +289,6 @@ export function ChatView({ conversationId }: { conversationId: string | null }) 
     if (!targetId) {
       const conversation = await api.post<Conversation>("/conversations", {});
       targetId = conversation.id;
-      // La navigation n'a lieu qu'une fois le flux terminé (voir onDone /
-      // onBlocked / onError plus bas) pour ne pas démonter ce composant —
-      // et donc interrompre le flux SSE en cours — en pleine génération.
     }
 
     setMessages((prev) => [
@@ -70,46 +299,27 @@ export function ChatView({ conversationId }: { conversationId: string | null }) 
         content,
         documentation_level: null,
         citations: null,
+        status: "completed",
         created_at: new Date().toISOString(),
       },
     ]);
 
-    setSending(true);
-    setStreamingText("");
-
-    await sendMessageStream(targetId, content, {
-      onChunk: (text) => setStreamingText((prev) => (prev ?? "") + text),
-      onRevised: (fullContent) => setStreamingText(fullContent),
-      onBlocked: (info) => {
-        setBlockedNotice(info);
-        setMessages((prev) => prev.slice(0, -1));
-        setSending(false);
-        setStreamingText(null);
-        if (isNewConversation && targetId) router.push(`/c/${targetId}`);
-      },
-      onError: (message) => {
-        setErrorNotice(message);
-        setSending(false);
-        setStreamingText(null);
-        if (isNewConversation && targetId) router.push(`/c/${targetId}`);
-      },
-      onDone: (meta) => {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: meta.message_id,
-            role: "assistant",
-            content: streamingContentRef.current,
-            documentation_level: (meta.documentation_level as Message["documentation_level"]) ?? null,
-            citations: (meta.citations as Citation[]) ?? null,
-            created_at: new Date().toISOString(),
-          },
-        ]);
-        setSending(false);
-        setStreamingText(null);
-        if (isNewConversation && targetId) router.push(`/c/${targetId}`);
-      },
+    // Le watchdog a besoin de l'identifiant du message assistant, connu
+    // seulement une fois le flux démarré côté serveur ; on l'arme dès la
+    // première mise à jour de contenu (voir `onToken`) plutôt qu'ici.
+    await runStream(targetId, (handlers) => sendMessageStream(targetId!, content, handlers), {
+      isNewConversation,
     });
+  }
+
+  async function handleRetry(failedMessageId: string) {
+    if (!conversationId) return;
+    setErrorNotice(null);
+    await runStream(
+      conversationId,
+      (handlers) => retryMessageStream(conversationId, failedMessageId, handlers),
+      { isNewConversation: false, replacingId: failedMessageId }
+    );
   }
 
   function handleFeedback(messageId: string, conversationIdValue: string, rating: "positive" | "negative") {
@@ -125,8 +335,8 @@ export function ChatView({ conversationId }: { conversationId: string | null }) 
     <div className="flex h-dvh w-full">
       <Sidebar activeId={conversationId ?? undefined} />
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <main className="flex-1 overflow-y-auto">
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        <main ref={scrollContainerRef} className="flex-1 overflow-y-auto">
           <div className="mx-auto flex max-w-3xl flex-col gap-5 px-4 py-6">
             {loadingHistory && <p className="text-sm text-(--color-text-muted)">Chargement…</p>}
 
@@ -153,26 +363,39 @@ export function ChatView({ conversationId }: { conversationId: string | null }) 
                 message={message}
                 onOpenCitation={setActiveCitation}
                 onFeedback={
-                  message.role === "assistant" && conversationId
+                  message.role === "assistant" && conversationId && message.status !== "failed"
                     ? (rating) => handleFeedback(message.id, conversationId, rating)
                     : undefined
                 }
                 feedbackGiven={feedbackByMessage[message.id] ?? null}
+                onRetry={message.status === "failed" ? () => void handleRetry(message.id) : undefined}
+                retryDisabled={sending}
               />
             ))}
 
             {streamingText !== null && (
-              <MessageBubble
-                message={{
-                  id: "streaming",
-                  role: "assistant",
-                  content: streamingText || "…",
-                  documentation_level: null,
-                  citations: null,
-                  created_at: new Date().toISOString(),
-                }}
-                onOpenCitation={setActiveCitation}
-              />
+              <>
+                {statusLabel && (
+                  <p className="pl-11 text-xs text-(--color-text-muted)">● {statusLabel}</p>
+                )}
+                <MessageBubble
+                  message={{
+                    id: "streaming",
+                    role: "assistant",
+                    content: streamingText || "…",
+                    documentation_level: null,
+                    citations: null,
+                    status: "generating",
+                    created_at: new Date().toISOString(),
+                  }}
+                  onOpenCitation={setActiveCitation}
+                />
+                {slowNotice && (
+                  <p className="pl-11 text-xs text-(--color-text-muted)">
+                    La réponse prend plus de temps que prévu…
+                  </p>
+                )}
+              </>
             )}
 
             {blockedNotice && (
@@ -191,6 +414,16 @@ export function ChatView({ conversationId }: { conversationId: string | null }) 
             <div ref={bottomRef} />
           </div>
         </main>
+
+        {showScrollToBottom && (
+          <button
+            type="button"
+            onClick={scrollToBottom}
+            className="absolute bottom-24 left-1/2 -translate-x-1/2 rounded-full border border-(--color-border) bg-(--color-surface) px-3 py-1.5 text-xs font-medium text-(--color-text) shadow-md hover:bg-(--color-surface-muted)"
+          >
+            ↓ Revenir au dernier message
+          </button>
+        )}
 
         <ChatInput onSend={(content) => void handleSend(content)} disabled={sending} />
       </div>

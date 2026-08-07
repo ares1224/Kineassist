@@ -209,6 +209,68 @@ npm run build            # build de production (échoue sur toute erreur TS/ESLi
 npm run e2e               # Playwright — nécessite la stack complète démarrée (docker compose up)
 ```
 
+## Base de connaissances : acquisition documentaire
+
+Voir [docs/knowledge-base/](docs/knowledge-base/architecture.md) pour le détail complet
+(taxonomies vestibulaire/neurologie/musculosquelettique, catalogue de requêtes, dédoublonnage,
+reprise après interruption). Résumé des commandes usuelles, depuis `apps/api` :
+
+**1. Ajouter une clé NCBI (optionnel mais recommandé)** — relève le débit autorisé de 3 à 10
+requêtes/s sur PubMed :
+
+```bash
+# .env
+NCBI_API_KEY=votre_cle          # https://www.ncbi.nlm.nih.gov/account/settings/ > API Key Management
+NCBI_CONTACT_EMAIL=vous@exemple.fr
+```
+
+**2. Lancer une recherche vestibulaire** (axe prioritaire n°1) :
+
+```bash
+python -m app.source_acquisition.run --specialty vestibular
+```
+
+**3. Lancer une recherche neurologique** (axe prioritaire n°2) :
+
+```bash
+python -m app.source_acquisition.run --specialty neurology
+```
+
+Spécialités disponibles : `vestibular`, `neurology`, `musculoskeletal`, `all`. Chaque exécution
+n'affecte que des **candidats** (statut `clinical_review`) — jamais indexés automatiquement.
+
+**4. Consulter les candidats** : `/admin/sources/discover` (interface) ou directement en base
+(`SELECT * FROM knowledge_documents WHERE status = 'clinical_review'`).
+
+**5. Valider une source** (rend le document utilisable par le RAG) :
+
+```bash
+curl -X POST http://localhost:8000/admin/documents/{id}/validate -H "Cookie: <session admin>"
+```
+
+**6. Importer un enregistrement PEDro/DiTA** (saisie manuelle, aucun scraping) :
+
+```bash
+curl -X POST http://localhost:8000/admin/sources/import/pedro \
+  -H "Content-Type: application/json" \
+  -d '{"pedro_id": "...", "source_id": "...", "title": "...", "specialty": "vestibular", "url": "https://pedro.org.au/..."}'
+```
+
+**7. Vérifier les doublons** : automatique à chaque exécution du CLI (`app.services.dedup`) — un
+article déjà connu (DOI/PMID/PMCID/PEDro/titre) ne crée jamais un second document.
+
+**8. Vérifier les rétractations** :
+
+```bash
+python -m app.source_acquisition.check_retractions
+```
+
+**9. Mettre à jour le corpus** (détecte les dérives de métadonnées, ex. titre corrigé) :
+
+```bash
+python -m app.source_acquisition.check_updates
+```
+
 ## Fournisseurs LLM / embeddings
 
 L'abstraction se trouve dans `apps/api/app/rag/llm_provider.py` et
@@ -236,6 +298,9 @@ vrai modèle d'embeddings et branchez-le dans `get_embedding_provider()`.
 - [docs/rag-pipeline.md](docs/rag-pipeline.md) — pipeline RAG anti-hallucination détaillé
 - [docs/evidence-sources.md](docs/evidence-sources.md) — hiérarchie des sources, provenance,
   clients PubMed/Crossref, intégrité scientifique (rétractations, citations vérifiables)
+- [docs/knowledge-base/](docs/knowledge-base/architecture.md) — infrastructure d'acquisition à
+  grande échelle : taxonomies vestibulaire/neurologie/musculosquelettique, catalogue de
+  requêtes, connecteur Europe PMC, import PEDro/DiTA, dédoublonnage, reprise après interruption
 - [docs/security.md](docs/security.md) — mesures de sécurité applicative
 - [docs/deployment.md](docs/deployment.md) — déploiement, variables d'environnement, sauvegardes
 - [compliance/](compliance/) — finalité, flux de données, modèle de menace, plan d'évaluation

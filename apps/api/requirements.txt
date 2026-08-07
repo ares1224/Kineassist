@@ -18,3 +18,4 @@ truststore==0.10.1
 slowapi==0.1.9
 bleach==6.2.0
 python-dotenv==1.0.1
+PyYAML==6.0.2

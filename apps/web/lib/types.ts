@@ -30,12 +30,15 @@ export interface Citation {
   official_url: string | null;
 }
 
+export type MessageStatus = "pending" | "generating" | "completed" | "failed";
+
 export interface Message {
   id: string;
   role: "user" | "assistant" | "system";
   content: string;
   documentation_level: DocumentationLevel | null;
   citations: Citation[] | null;
+  status?: MessageStatus;
   created_at: string;
 }
 

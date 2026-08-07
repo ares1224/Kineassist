@@ -4,6 +4,11 @@ Complète [rag-pipeline.md](rag-pipeline.md) : documente spécifiquement la hié
 sources, le pipeline d'acquisition/validation, et l'intégrité scientifique (rétractations,
 citations vérifiables).
 
+> Pour l'infrastructure d'acquisition à grande échelle (taxonomies, catalogue de requêtes,
+> connecteur Europe PMC, import PEDro/DiTA, dédoublonnage, reprise après interruption), voir
+> [docs/knowledge-base/](knowledge-base/architecture.md) — ce document-ci reste la référence
+> pour la hiérarchie des sources et le pipeline de validation eux-mêmes.
+
 ## Hiérarchie des sources
 
 Chaque document porte un `source_priority` (`app.models.knowledge.SourcePriorityLevel`),
@@ -68,21 +73,21 @@ Ces deux intégrations ont été vérifiées avec de vrais appels réseau pendan
 développement (recherche PubMed réelle, vérification Crossref réelle, import bout-en-bout
 dans la base de données locale) — voir l'historique de session pour le détail des commandes.
 
-## Google Scholar et PEDro/Cochrane/ClinicalTrials.gov
+## Europe PMC, PEDro, DiTA
 
-**Non implémentés dans cette session** (voir cahier des charges sections 4, 5, 6, 7) :
-
+- **Europe PMC** : connecteur complet (`app/sources/europe_pmc/`), même politique que PubMed
+  (résumé seul indexé, jamais le texte intégral même en accès ouvert détecté). Voir
+  [knowledge-base/architecture.md](knowledge-base/architecture.md).
+- **PEDro / DiTA** : n'exposent pas d'API publique équivalente à NCBI E-utilities — import
+  **contrôlé** (saisie administrateur à partir de la notice consultée, aucun scraping) via
+  `POST /admin/sources/import/pedro` et `/import/dita`. Le score PEDro saisi n'est jamais
+  recalculé.
 - **Google Scholar** : le cahier des charges l'exclut explicitement d'une intégration
   automatisée (pas d'API officielle stable) — reste un outil de découverte manuelle pour
   l'administrateur, qui doit ensuite retrouver la publication via DOI/PMID/Crossref avant import.
-- **PEDro** : n'expose pas d'API publique documentée équivalente à NCBI E-utilities ; un
-  connecteur dédié suivrait le même patron que `app/sources/pubmed/` (client + normalisation +
-  cache + tests simulés) mais nécessite une étude d'accès spécifique (scraping autorisé ou
-  accord avec PEDro) non réalisée ici.
-- **Cochrane** : les revues Cochrane sont indexées dans PubMed et donc déjà partiellement
-  couvertes par le client PubMed existant (les revues Cochrane y apparaissent comme
-  `Publication Type: Review`) ; un accès direct à l'API Cochrane Library nécessiterait un
-  accord d'accès séparé.
+- **Cochrane** : les revues Cochrane sont indexées dans PubMed/Europe PMC et donc déjà
+  partiellement couvertes (elles y apparaissent comme `Publication Type: Review`) ; un accès
+  direct à l'API Cochrane Library nécessiterait un accord d'accès séparé, non réalisé ici.
 - **ClinicalTrials.gov** : non branché ; à n'utiliser en tout état de cause que pour vérifier
   l'existence/le statut d'un essai, jamais comme preuve d'efficacité (section 7).
 
@@ -106,9 +111,13 @@ dans la base de données locale) — voir l'historique de session pour le détai
 - Interface admin de revue clinique dédiée (`/admin/documents/[id]/validation` du cahier des
   charges) — le MVP réutilise la page de détail document existante et le flux
   validate/archive déjà en place, sans écran de revue structuré supplémentaire.
-- Tâche planifiée de re-vérification périodique des rétractations pour les documents déjà
-  validés (`document_retractions`, `next_review_at` existent en base mais aucun job ne les
-  exploite encore automatiquement).
+- Tableau de couverture par pathologie (`/admin/knowledge/coverage`, section 30) — non construit ;
+  la couverture doit pour l'instant être estimée par requête SQL directe ou via les compteurs
+  affichés par `python -m app.source_acquisition.run`.
+- Planification automatique (cron) des commandes `run`/`check_retractions`/`check_updates` —
+  existent comme commandes CLI manuelles (voir
+  [knowledge-base/acquisition-pipeline.md](knowledge-base/acquisition-pipeline.md)) mais aucun
+  ordonnanceur ne les déclenche encore seul sur une base hebdomadaire/mensuelle.
 - Correspondance termes MeSH / synonymes multilingues pour la recherche (section 17).
 - Gestion bilingue de l'affichage (texte original + traduction identifiée, section 29).
-- Connecteurs PEDro/Cochrane/ClinicalTrials.gov dédiés (voir ci-dessus).
+- Connecteur Cochrane Library / ClinicalTrials.gov dédié (voir ci-dessus).

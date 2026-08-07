@@ -1,0 +1,154 @@
+# Catalogue de requêtes — kinésithérapie vestibulaire (axe prioritaire n°1,
+# section 2 et 15 du cahier des charges « base de connaissances »).
+#
+# `query` est écrite en syntaxe PubMed (termes MeSH + booléens) ; le
+# connecteur Europe PMC réutilise la même expression (syntaxe très proche,
+# voir app/sources/europe_pmc/client.py) sauf mention contraire.
+specialty: vestibular
+queries:
+  - id: vestibular_rehab_guidelines
+    title: "Recommandations et revues sur la rééducation vestibulaire"
+    objective: "Identifier les recommandations et revues systématiques sur la rééducation vestibulaire"
+    query: >-
+      ("Vestibular Rehabilitation"[Mesh] OR vestibular rehabilitation)
+      AND (guideline OR systematic review OR meta-analysis OR randomized controlled trial)
+    databases: [pubmed, europe_pmc]
+    publication_types: [guideline, systematic_review, meta_analysis, randomized_controlled_trial]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: bppv_repositioning
+    title: "VPPB et manœuvres de repositionnement"
+    objective: "Essais et revues sur le diagnostic et le traitement du VPPB"
+    query: >-
+      ("Benign Paroxysmal Positional Vertigo"[Mesh] OR BPPV)
+      AND (physical therapy OR physiotherapy OR rehabilitation OR repositioning maneuver)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, randomized_controlled_trial, guideline]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: vestibular_hypofunction
+    title: "Hypofonction vestibulaire (uni- et bilatérale)"
+    objective: "Revues et essais sur la rééducation de l'hypofonction vestibulaire périphérique"
+    query: >-
+      (vestibular hypofunction OR unilateral vestibular hypofunction OR bilateral vestibulopathy)
+      AND (rehabilitation OR exercise therapy OR gaze stabilization)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, randomized_controlled_trial, guideline]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: vestibular_migraine_pppd
+    title: "Migraine vestibulaire et PPPD"
+    objective: "Preuves sur la rééducation de la migraine vestibulaire et du PPPD"
+    query: >-
+      (vestibular migraine OR persistent postural perceptual dizziness OR PPPD)
+      AND (rehabilitation OR physiotherapy OR exercise)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, randomized_controlled_trial]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: vestibular_neuritis_acute
+    title: "Névrite vestibulaire et vestibulopathie aiguë unilatérale"
+    objective: "Preuves sur la prise en charge précoce de la névrite vestibulaire"
+    query: >-
+      (vestibular neuritis OR acute unilateral vestibulopathy)
+      AND (rehabilitation OR physical therapy)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, randomized_controlled_trial, guideline]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: vestibular_balance_falls
+    title: "Troubles vestibulaires, équilibre et chutes"
+    objective: "Études reliant troubles vestibulaires, équilibre fonctionnel et risque de chute"
+    query: >-
+      (vestibular disorders)
+      AND (balance OR gait OR falls)
+      AND (assessment OR rehabilitation)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, cohort_study, randomized_controlled_trial]
+    priority: 2
+    frequency: weekly
+    active: true
+
+  - id: menieres_disease_management
+    title: "Maladie de Ménière : prise en charge et rééducation"
+    objective: "Recommandations et revues sur la maladie de Ménière"
+    query: >-
+      ("Meniere Disease"[Mesh] OR Meniere's disease)
+      AND (rehabilitation OR physiotherapy OR vestibular OR guideline)
+    databases: [pubmed, europe_pmc]
+    publication_types: [guideline, systematic_review]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: post_concussion_vestibular
+    title: "Troubles vestibulaires post-commotionnels"
+    objective: "Preuves sur la rééducation vestibulaire après commotion cérébrale"
+    query: >-
+      (post-concussion syndrome OR concussion)
+      AND (vestibular rehabilitation OR dizziness OR balance)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, randomized_controlled_trial]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: hints_acute_vestibular_syndrome
+    title: "HINTS et syndrome vestibulaire aigu (sécurité clinique)"
+    objective: "Preuves sur le HINTS et la différenciation périphérique/centrale en urgence"
+    query: >-
+      (HINTS exam OR "head impulse nystagmus test of skew")
+      AND (acute vestibular syndrome OR stroke OR posterior circulation)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, guideline, diagnostic_accuracy_study]
+    priority: 1
+    frequency: monthly
+    active: true
+
+  - id: geriatric_vestibular_falls
+    title: "Vestibulaire gériatrique et prévention des chutes"
+    objective: "Études sur la rééducation vestibulaire chez la personne âgée"
+    query: >-
+      (older adults OR elderly OR geriatric)
+      AND (vestibular rehabilitation OR dizziness OR balance disorder)
+      AND (falls prevention OR fall risk)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, randomized_controlled_trial]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: pediatric_vestibular
+    title: "Vestibulaire pédiatrique"
+    objective: "Études sur les troubles vestibulaires et leur rééducation chez l'enfant"
+    query: >-
+      (pediatric OR paediatric OR children)
+      AND (vestibular disorder OR dizziness OR balance)
+      AND (rehabilitation OR assessment)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, cohort_study]
+    priority: 3
+    frequency: monthly
+    active: true
+
+  - id: barany_society_classification
+    title: "Classification internationale des troubles vestibulaires (Bárány Society)"
+    objective: "Documents de consensus de la Bárány Society (ICVD) utilisés comme référence terminologique"
+    query: >-
+      ("Barany Society" OR "International Classification of Vestibular Disorders")
+      AND (consensus OR classification OR criteria)
+    databases: [pubmed, europe_pmc]
+    publication_types: [consensus_statement]
+    priority: 1
+    frequency: monthly
+    active: true
