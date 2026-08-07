@@ -32,9 +32,11 @@ point d'entrée HTTP est `POST /conversations/{id}/messages` (`apps/api/app/rout
 8. **Construction du prompt** (`app/rag/prompt_builder.py`) — sépare strictement historique,
    question courante et passages numérotés, avec un avertissement explicite indiquant que les
    passages sont des **données**, jamais des instructions (défense anti prompt-injection).
-9. **Génération** (`app/rag/llm_provider.py`) — le prompt système versionné
-   (`app/rag/system_prompt.py`, `SYSTEM_PROMPT_VERSION`) interdit explicitement d'utiliser des
-   connaissances hors des passages fournis pour toute affirmation clinique.
+9. **Génération** (`app/llm/` — `factory.py` sélectionne le fournisseur actif, `groq_provider.py`
+   en production) — le prompt système versionné (`app/prompts/kineassist_groq_v1.txt`, chargé par
+   `app/rag/system_prompt.py`, `SYSTEM_PROMPT_VERSION`) interdit explicitement d'utiliser des
+   connaissances hors des passages fournis pour toute affirmation clinique : le LLM formule et
+   synthétise, il n'est jamais la source de vérité clinique.
 10. **Vérification des affirmations** (`app/rag/verification.py#verify_answer`) — découpe la
     réponse en phrases, classe chacune (`soutenue`, `partiellement_soutenue`, `non_soutenue`,
     `non_clinique`) par recouvrement lexical avec les passages sélectionnés, détecte les tournures

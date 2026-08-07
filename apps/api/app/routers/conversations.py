@@ -10,9 +10,12 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
 from app.core.deps import get_current_user
 from app.core.logging import log_event
 from app.db.base import get_db
+from app.llm.factory import get_llm_provider
+from app.llm.models import LLMRequest
 from app.models.conversation import Conversation
 from app.models.events import RetrievalEvent, SafetyEvent
 from app.models.events import SafetyCategory as EventSafetyCategory
@@ -23,7 +26,6 @@ from app.models.sources import CitationRecord, ClaimVerification
 from app.models.user import User
 from app.pii.detector import anonymize
 from app.rag.fusion import get_reranker, select_top_passages
-from app.rag.llm_provider import get_llm_provider
 from app.rag.pipeline import (
     ABSTENTION_MESSAGE,
     FinalizedAnswer,
@@ -160,6 +162,18 @@ def _sse(event: str, data: dict) -> bytes:
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n".encode("utf-8")
 
 
+def _active_model_label() -> str:
+    """Nom du modèle configuré pour le fournisseur LLM actif — pour le
+    journal opérationnel uniquement (section 40), jamais la clé API.
+    """
+    settings = get_settings()
+    if settings.llm_provider == "groq":
+        return settings.groq_model
+    if settings.llm_provider == "mock":
+        return "mock"
+    return settings.llm_model
+
+
 # Références fortes vers les tâches de génération en cours : nécessaire
 # pour qu'une tâche créée par `asyncio.create_task` ne soit jamais
 # ramassée par le garbage collector en cours d'exécution (recommandation
@@ -242,11 +256,14 @@ async def _generate_and_persist_reply(
                     user_prompt = build_user_prompt(history, cleaned_text, selection.selected)
                     provider = get_llm_provider()
                     raw_chunks: list[str] = []
-                    async for token in provider.stream(SYSTEM_PROMPT, user_prompt):
+                    async for token in provider.stream(
+                        LLMRequest(system_prompt=SYSTEM_PROMPT, user_prompt=user_prompt)
+                    ):
                         raw_chunks.append(token)
                         await emit("token", {"content": token})
                     raw_answer = "".join(raw_chunks)
 
+                    await emit("status", {"status": "verifying"})
                     finalized = finalize_answer(raw_answer, selection.selected)
                     if finalized.content != raw_answer:
                         await emit("revised", {"content": finalized.content})
@@ -307,6 +324,20 @@ async def _generate_and_persist_reply(
                     )
 
             await db.commit()
+
+            # Journal structuré sans contenu clinique (section 40) : jamais le
+            # prompt, le message, l'historique ni la réponse brute — seuls des
+            # identifiants et métriques opérationnelles.
+            log_event(
+                "message_generated",
+                provider=get_settings().llm_provider,
+                model=_active_model_label(),
+                conversation_id=str(conversation_id),
+                message_id=str(assistant_message_id),
+                retrieved_chunks=len(candidates),
+                status=assistant_message.status.value,
+                latency_ms=int((time.monotonic() - start_time) * 1000),
+            )
 
             await emit("citations", {"citations": citations})
             await emit(

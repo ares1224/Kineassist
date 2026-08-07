@@ -37,6 +37,30 @@ class Settings(BaseSettings):
     groq_api_key: str = ""
     llm_model: str = "claude-sonnet-5"
 
+    # Configuration spécifique Groq (moteur conversationnel principal) —
+    # jamais codée en dur ailleurs dans le code, toujours lue via ces
+    # réglages (section 3 : pas de bascule silencieuse de modèle).
+    groq_model: str = "openai/gpt-oss-120b"
+    groq_temperature: float = 0.2
+    # 1000 (pas 4000) : le palier "on_demand" Groq observé pour ce modèle
+    # limite à 8000 tokens/MINUTE au total (prompt + complétion, cumulés sur
+    # une fenêtre glissante, voir app/llm/groq_provider.py) — un prompt
+    # système d'environ 1700 tokens plus 3 passages RAG (~500-900 tokens
+    # chacun, app/rag/fusion.py) laisse peu de marge. Ajuster à la hausse
+    # seulement après vérification du palier réellement disponible sur le
+    # compte Groq configuré (console.groq.com → Settings → Limits).
+    groq_max_completion_tokens: int = 1000
+    # "low" (pas "high" comme demandé initialement) : testé en conditions
+    # réelles (prompt système + 3 passages RAG), openai/gpt-oss-120b avec
+    # reasoning_effort=high/medium consomme la totalité du budget de
+    # complétion en tokens de raisonnement internes avant de produire le
+    # moindre texte visible — la réponse assistant reste alors vide, ce qui
+    # est précisément le bug prioritaire à éviter. "low" produit une
+    # réponse française complète, citée et correctement vérifiée dans le
+    # même budget. Réévaluer seulement avec un budget de tokens plus large
+    # (nécessite un palier Groq plus élevé que 8000 TPM).
+    groq_reasoning_effort: str = "low"
+
     embedding_provider: str = "mock"
     embedding_model: str = "mock-embed-v1"
     embedding_dim: int = 384

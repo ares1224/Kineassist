@@ -1,7 +1,8 @@
 import pytest
 
+from app.llm.mock_provider import MockLLMProvider
+from app.llm.models import LLMRequest
 from app.rag.fusion import RetrievedChunk
-from app.rag.llm_provider import MockLLMProvider
 from app.rag.pipeline import finalize_answer
 from app.rag.prompt_builder import build_user_prompt
 from app.rag.system_prompt import SYSTEM_PROMPT
@@ -22,7 +23,9 @@ async def test_mock_llm_grounds_answer_in_retrieved_passage_and_survives_verific
     )
     user_prompt = build_user_prompt(history=[], current_question="Douleur d'épaule", passages=[passage])
 
-    raw_answer = await MockLLMProvider().complete(SYSTEM_PROMPT, user_prompt)
+    request = LLMRequest(system_prompt=SYSTEM_PROMPT, user_prompt=user_prompt)
+    response = await MockLLMProvider().generate(request)
+    raw_answer = response.content
     assert "[1]" in raw_answer
 
     # La réponse doit survivre à la vérification (recouvrement lexical réel
@@ -35,5 +38,6 @@ async def test_mock_llm_grounds_answer_in_retrieved_passage_and_survives_verific
 
 async def test_mock_llm_abstains_when_no_passages_found():
     user_prompt = build_user_prompt(history=[], current_question="Douleur d'épaule", passages=[])
-    answer = await MockLLMProvider().complete(SYSTEM_PROMPT, user_prompt)
-    assert "suffisamment d'éléments fiables" in answer
+    request = LLMRequest(system_prompt=SYSTEM_PROMPT, user_prompt=user_prompt)
+    response = await MockLLMProvider().generate(request)
+    assert "suffisamment d'éléments fiables" in response.content

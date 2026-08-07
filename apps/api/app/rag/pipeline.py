@@ -15,9 +15,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from app.llm.base import LLMProvider
+from app.llm.factory import get_llm_provider
+from app.llm.models import LLMRequest
 from app.pii.detector import AnonymizationResult, anonymize
 from app.rag.fusion import RetrievedChunk, get_reranker, select_top_passages
-from app.rag.llm_provider import LLMProvider, get_llm_provider
 from app.rag.prompt_builder import build_user_prompt
 from app.rag.specialty import detect_specialty
 from app.rag.system_prompt import SYSTEM_PROMPT, SYSTEM_PROMPT_VERSION
@@ -131,6 +133,21 @@ class FinalizedAnswer:
 
 
 def finalize_answer(raw_answer: str, passages: list[RetrievedChunk]) -> FinalizedAnswer:
+    if not raw_answer.strip():
+        # Le fournisseur LLM a renvoyé un texte vide (ex. budget de
+        # génération épuisé par le raisonnement interne d'un modèle de
+        # raisonnement avant toute sortie visible) — ne jamais persister un
+        # message assistant vide (section 32) : c'est précisément le bug
+        # « réponse invisible » à éviter. On substitue le message
+        # d'abstention plutôt que de laisser `content` vide.
+        report = verify_answer("", passages)
+        return FinalizedAnswer(
+            content=ABSTENTION_MESSAGE,
+            documentation_level=DocumentationLevel.INSUFFICIENT,
+            citations=[],
+            verification=report,
+        )
+
     report = verify_answer(raw_answer, passages)
     content = raw_answer
     if (
@@ -167,4 +184,5 @@ def finalize_answer(raw_answer: str, passages: list[RetrievedChunk]) -> Finalize
 
 async def generate_raw_answer(system_prompt: str, user_prompt: str, provider: LLMProvider | None = None) -> str:
     provider = provider or get_llm_provider()
-    return await provider.complete(system_prompt, user_prompt)
+    response = await provider.generate(LLMRequest(system_prompt=system_prompt, user_prompt=user_prompt))
+    return response.content

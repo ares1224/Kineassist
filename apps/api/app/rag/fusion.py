@@ -115,13 +115,21 @@ class SelectionResult:
 
 def select_top_passages(
     reranked_chunks: list[RetrievedChunk],
-    max_passages: int = 5,
+    max_passages: int = 3,
     min_rerank_score: float = 0.25,
 ) -> SelectionResult:
     """Sélectionne les passages à transmettre au LLM, ou décide l'abstention.
 
     L'abstention est préférée à une réponse spéculative (section 11) :
     si aucun passage ne franchit le seuil minimal de pertinence, on abstient.
+
+    `max_passages=3` (pas 5-10) : chaque chunk vise 500-900 tokens
+    (app/rag/chunking.py) et le prompt système à lui seul en occupe déjà
+    ~1700 — au-delà de 3 passages, le budget de tokens/minute du palier
+    Groq "on_demand" configuré (8000 TPM, voir settings.groq_*) est
+    régulièrement dépassé en usage réel. La qualité du reranking prime sur
+    la quantité (section 21) : ajuster à la hausse uniquement après
+    vérification du palier Groq réellement disponible.
     """
     strong = [c for c in reranked_chunks if c.rerank_score >= min_rerank_score]
     if not strong:

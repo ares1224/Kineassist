@@ -71,6 +71,21 @@ def test_finalize_answer_extracts_citations_for_used_references():
     assert result.citations[0]["document_title"] == "Recommandation Épaule"
 
 
+def test_finalize_answer_never_persists_empty_content():
+    """Reproduction du bug « réponse invisible » (section 32) : si le
+    fournisseur LLM renvoie un texte vide ou uniquement des espaces (ex.
+    budget de génération épuisé par le raisonnement interne avant toute
+    sortie visible), le message assistant ne doit jamais rester vide en
+    base — un contenu d'abstention explicite doit être substitué.
+    """
+    passages = [_chunk("1", "La marche améliore la capacité cardio-respiratoire.")]
+    for raw_answer in ("", "   ", "\n\n"):
+        result = finalize_answer(raw_answer, passages)
+        assert result.content.strip() != ""
+        assert "suffisamment d'éléments fiables" in result.content
+        assert result.citations == []
+
+
 def test_finalize_answer_strips_unsupported_claims():
     passages = [_chunk("1", "La marche améliore la capacité cardio-respiratoire.")]
     raw_answer = "Le traitement chirurgical du canal carpien nécessite une anesthésie générale systématique."

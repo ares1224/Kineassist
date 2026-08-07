@@ -22,6 +22,7 @@ const FALLBACK_POLL_MAX_ATTEMPTS = 24; // ~60s
 const STATUS_LABELS: Record<string, string> = {
   retrieving: "Recherche documentaire…",
   generating: "Analyse…",
+  verifying: "Vérification…",
 };
 
 export function ChatView({ conversationId }: { conversationId: string | null }) {

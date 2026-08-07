@@ -279,14 +279,40 @@ python -m app.source_acquisition.coverage --specialty vestibular
 
 ## Fournisseurs LLM / embeddings
 
-L'abstraction se trouve dans `apps/api/app/rag/llm_provider.py` et
-`apps/api/app/rag/embeddings.py`. Par défaut (`LLM_PROVIDER=mock`, `EMBEDDING_PROVIDER=mock`),
-aucune clé API n'est nécessaire : le pipeline complet (recherche, citations, abstention,
-vérification, garde-fous) est exercable de bout en bout avec des réponses déterministes non
-cliniques, clairement identifiées comme mock dans le code.
+L'abstraction se trouve dans `apps/api/app/llm/` (`base.py` définit l'interface
+`LLMProvider.generate()`/`.stream()`, `factory.py` sélectionne l'implémentation active à partir
+de `LLM_PROVIDER`) et `apps/api/app/rag/embeddings.py` pour les embeddings. Par défaut
+(`LLM_PROVIDER=mock`, `EMBEDDING_PROVIDER=mock`), aucune clé API n'est nécessaire : le pipeline
+complet (recherche, citations, abstention, vérification, garde-fous) est exercable de bout en
+bout avec des réponses déterministes non cliniques, clairement identifiées comme mock dans le
+code.
 
-Pour brancher un fournisseur réel — Anthropic (nécessite un moyen de paiement, facturation à
-l'usage) :
+**Groq est le moteur conversationnel principal de KinéAssist** (console.groq.com, inscription par
+e-mail, sans association à un projet Google Cloud ni moyen de paiement pour son palier gratuit au
+moment de l'écriture — à revérifier à l'inscription) :
+
+```bash
+# .env
+LLM_PROVIDER=groq
+GROQ_API_KEY=...
+GROQ_MODEL=openai/gpt-oss-120b
+GROQ_TEMPERATURE=0.2
+GROQ_MAX_COMPLETION_TOKENS=1000
+GROQ_REASONING_EFFORT=low
+```
+
+`GROQ_REASONING_EFFORT=low` : testé en conditions réelles avec `openai/gpt-oss-120b`, un effort
+de raisonnement plus élevé (`medium`/`high`) consomme régulièrement tout le budget de tokens en
+raisonnement interne avant de produire le moindre texte visible (réponse vide) sur un compte au
+palier "on_demand" (8000 tokens/minute) — à réévaluer uniquement avec un palier Groq plus large.
+
+`GROQ_API_KEY` n'est lue que côté FastAPI (`app/config.py`) — elle n'est jamais envoyée au
+frontend. Le modèle n'est jamais codé en dur : toujours lu via `settings.groq_model`. Si le
+modèle configuré est indisponible sur le compte, l'erreur Groq est répercutée telle quelle
+(jamais de bascule silencieuse vers un autre modèle).
+
+Anthropic (nécessite un moyen de paiement, facturation à l'usage) et Google Gemini
+(aistudio.google.com) restent disponibles comme fournisseurs alternatifs :
 
 ```bash
 # .env
@@ -295,23 +321,11 @@ ANTHROPIC_API_KEY=sk-ant-...
 LLM_MODEL=claude-sonnet-5
 ```
 
-Ou Google Gemini (aistudio.google.com, palier gratuit ne nécessitant pas de carte bancaire au
-moment de l'écriture — à revérifier à l'inscription) :
-
 ```bash
 # .env
 LLM_PROVIDER=gemini
 GEMINI_API_KEY=...
 LLM_MODEL=gemini-2.0-flash
-```
-
-Ou Groq (console.groq.com, inscription par e-mail, sans association à un projet Google Cloud) :
-
-```bash
-# .env
-LLM_PROVIDER=groq
-GROQ_API_KEY=...
-LLM_MODEL=llama-3.3-70b-versatile
 ```
 
 Le fournisseur d'embeddings mock (hash déterministe) ne capture aucune sémantique réelle : pour

@@ -71,8 +71,8 @@ l'ingestion touchent directement PostgreSQL.
 
 ## Choix techniques notables
 
-- **Abstractions fournisseur** (`llm_provider.py`, `embeddings.py`) : permettent de changer de
-  LLM/modèle d'embeddings/reranker sans toucher au reste du pipeline (section 5 du cahier des
+- **Abstractions fournisseur** (`app/llm/` — `base.py`/`factory.py`, `embeddings.py`) : permettent
+  de changer de LLM/modèle d'embeddings/reranker sans toucher au reste du pipeline (section 5 du cahier des
   charges). Le mock est explicitement identifié comme tel dans le code et les réponses qu'il
   produit.
 - **Aucune table `patients` / `medical_records`** : le schéma ne comporte que `users`,

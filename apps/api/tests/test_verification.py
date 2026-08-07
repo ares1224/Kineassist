@@ -68,6 +68,32 @@ def test_citation_referencing_nonexistent_passage_is_rejected():
     assert report.documentation_level == DocumentationLevel.INSUFFICIENT
 
 
+def test_faithful_french_translation_of_english_source_is_not_stripped():
+    """Section 13 : Groq doit traduire fidèlement une source anglaise en
+    français naturel. Le recouvrement lexical mot-à-mot entre le français
+    généré et l'anglais de la source est quasi nul par construction — ce
+    n'est pas un signe d'hallucination tant que la citation vers le
+    passage réellement récupéré est en bornes. Sans ce garde-fou, toute
+    traduction correcte serait supprimée comme « non soutenue ».
+    """
+    chunks = [
+        _chunk(
+            "1",
+            "Vestibular rehabilitation therapy is recommended for patients with unilateral "
+            "peripheral vestibular hypofunction to promote central compensation.",
+        )
+    ]
+    answer = (
+        "Une rééducation vestibulaire active est documentée pour favoriser la compensation "
+        "centrale dans ce contexte [1]."
+    )
+    report = verify_answer(answer, chunks)
+    assert report.unsupported_count == 0
+    assert report.citation_missing_count == 0
+    assert report.claims[0].status == ClaimStatus.PARTIALLY_SUPPORTED
+    assert report.documentation_level != DocumentationLevel.INSUFFICIENT
+
+
 def test_citation_referencing_real_passage_is_not_flagged_as_missing():
     chunks = [
         _chunk(

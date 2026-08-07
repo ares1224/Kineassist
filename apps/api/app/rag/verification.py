@@ -121,6 +121,19 @@ def _claim_status(sentence: str, chunks: list[RetrievedChunk]) -> ClaimVerdict:
         status = ClaimStatus.SUPPORTED
     elif best_ratio >= 0.25:
         status = ClaimStatus.PARTIALLY_SUPPORTED
+    elif cited_numbers:
+        # Recouvrement lexical mot-à-mot faible mais citation en bornes
+        # présente (déjà vérifiée ci-dessus) : cas normal d'une réponse
+        # fidèlement TRADUITE depuis une source anglaise (section 13) — le
+        # recouvrement lexical brut français/anglais est quasi nul par
+        # construction, ce n'est pas un signe d'hallucination. On ne monte
+        # jamais jusqu'à SOUTENUE sur ce seul critère (qui exige un vrai
+        # recouvrement, même partiel) mais on évite de supprimer à tort une
+        # traduction correctement citée.
+        status = ClaimStatus.PARTIALLY_SUPPORTED
+        best_chunk_ids = [
+            chunks[n - 1].chunk_id for n in sorted(cited_numbers) if n - 1 < len(chunks)
+        ]
     else:
         status = ClaimStatus.UNSUPPORTED
 
