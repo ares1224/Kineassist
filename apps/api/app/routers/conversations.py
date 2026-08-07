@@ -29,7 +29,7 @@ from app.rag.pipeline import (
     finalize_answer,
 )
 from app.rag.prompt_builder import build_user_prompt
-from app.rag.retrieval import hybrid_search
+from app.rag.retrieval import build_retrieval_query, hybrid_search
 from app.rag.specialty import detect_specialty
 from app.rag.system_prompt import SYSTEM_PROMPT, SYSTEM_PROMPT_VERSION
 from app.safety.red_flags import screen_text
@@ -240,7 +240,8 @@ async def send_message(
             # traumatisme » déclenche la catégorie « traumatologie »). Le
             # classement par pertinence (fusion + reranking) suffit à
             # départager les documents, quelle que soit leur spécialité.
-            candidates = await hybrid_search(db, cleaned_text)
+            retrieval_query = build_retrieval_query(history, cleaned_text)
+            candidates = await hybrid_search(db, retrieval_query)
             reranked = get_reranker().score(cleaned_text, candidates)
             selection = select_top_passages(reranked)
 

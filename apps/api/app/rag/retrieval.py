@@ -34,6 +34,29 @@ def _apply_eligibility_filters(stmt):
     )
 
 
+def build_retrieval_query(
+    history: list[tuple[str, str]], new_message: str, max_context_messages: int = 4
+) -> str:
+    """Étend la requête de recherche avec le contexte conversationnel récent
+    (sections 6/7/18) : un message de suivi bref (« quelle rééducation ? »)
+    ne contient souvent aucun mot-clé clinique par lui-même — sans contexte,
+    la recherche hybride ne retrouve rien de pertinent alors que la question
+    est claire une fois la conversation prise dans son ensemble.
+
+    Fenêtre bornée aux derniers échanges plutôt que tout l'historique : le
+    sujet peut avoir changé en cours de conversation, et un historique long
+    diluerait le signal du nouveau message (section 18 : ne pas réutiliser
+    aveuglément les résultats/le contexte de la toute première question).
+    `history` est toujours déjà anonymisé (contenu tel que persisté), ce
+    texte ne quitte jamais le pipeline serveur.
+    """
+    recent = history[-max_context_messages:]
+    context_text = " ".join(content for _role, content in recent if content)
+    if not context_text:
+        return new_message
+    return f"{context_text} {new_message}"
+
+
 async def hybrid_search(
     db: AsyncSession,
     query: str,
