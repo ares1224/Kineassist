@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.models.knowledge import (
     DocumentStatus,
+    EvidenceLevel,
     KnowledgeChunk,
     KnowledgeDocument,
     KnowledgeSource,
@@ -158,6 +159,31 @@ def _source_priority_from_article(article: PubMedArticle) -> SourcePriorityLevel
     return SourcePriorityLevel.D_INDIVIDUAL_STUDY
 
 
+def _evidence_level_from_publication_types(publication_types: list[str]) -> EvidenceLevel:
+    """Dérive un niveau de preuve grossier depuis les types de publication
+    PubMed/Europe PMC déjà connus — jamais inventé, jamais déduit du LLM
+    (section 22) : ne fait que reformuler une information déjà fournie par
+    la source (guideline/RCT/revue systématique...). Reste `UNKNOWN` quand
+    le type de publication ne permet aucune inférence fiable (ex. simple
+    "Journal Article" sans plus de précision).
+    """
+    lowered = {t.lower() for t in publication_types}
+    high_evidence_markers = {
+        "meta-analysis",
+        "systematic review",
+        "randomized controlled trial",
+        "guideline",
+        "practice guideline",
+    }
+    if lowered & high_evidence_markers:
+        return EvidenceLevel.HIGH
+    if "observational study" in lowered or "multicenter study" in lowered:
+        return EvidenceLevel.MODERATE
+    if "case reports" in lowered:
+        return EvidenceLevel.LOW
+    return EvidenceLevel.UNKNOWN
+
+
 async def ingest_pubmed_article(
     db: AsyncSession,
     *,
@@ -202,7 +228,7 @@ async def ingest_pubmed_article(
         population=population,
         pathology=pathology,
         document_type="article scientifique",
-        evidence_level="unknown",
+        evidence_level=_evidence_level_from_publication_types(article.publication_types),
         publication_date=article.publication_date,
         language=article.language or "en",
         official_url=article.pubmed_url,
@@ -320,7 +346,7 @@ async def ingest_europe_pmc_article(
         else None,
         specialty=specialty,
         document_type="article scientifique",
-        evidence_level="unknown",
+        evidence_level=_evidence_level_from_publication_types(article.publication_types),
         publication_date=None,
         language="en",
         official_url=article.europepmc_url,

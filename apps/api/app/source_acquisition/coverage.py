@@ -63,6 +63,23 @@ class TopicCoverage:
     def coverage_score(self) -> int:
         return min(100, round(100 * self.validated_count / self.target)) if self.target else 0
 
+    @property
+    def coverage_level(self) -> str:
+        """Étiquette qualitative (section 39/71) — ne dépend pas seulement du
+        nombre de documents : la présence d'au moins une recommandation ou
+        revue systématique compte davantage que plusieurs études isolées.
+        """
+        if self.validated_count == 0:
+            return "absente"
+        has_strong_evidence = bool(
+            self.by_evidence_type.get("guidelines") or self.by_evidence_type.get("systematic_reviews")
+        )
+        if has_strong_evidence and self.coverage_score >= 70:
+            return "forte"
+        if has_strong_evidence or self.coverage_score >= 40:
+            return "partielle"
+        return "faible"
+
 
 def _bucket_for(document: KnowledgeDocument) -> str | None:
     text = f"{document.study_design or ''} {document.publication_type or ''}".lower()
@@ -110,7 +127,10 @@ def print_report(specialty: str, topics: list[TopicCoverage]) -> None:
         "Ces chiffres sont un indicateur interne de couverture, pas une évaluation clinique "
         "(voir docstring de app.source_acquisition.coverage).\n"
     )
-    header = f"{'Sujet':<32}{'Validés':>8}{'Candidats':>11}{'Rétractés':>11}{'Récent':>8}{'Couverture':>12}"
+    header = (
+        f"{'Sujet':<32}{'Validés':>8}{'Candidats':>11}{'Rétractés':>11}{'Récent':>8}"
+        f"{'GL':>4}{'RS':>4}{'RCT':>5}{'Dx':>4}{'Couverture':>12}{'Niveau':>10}"
+    )
     print(header)
     print("-" * len(header))
     for t in topics:
@@ -120,10 +140,19 @@ def print_report(specialty: str, topics: list[TopicCoverage]) -> None:
         # Caractères ASCII plutôt que blocs Unicode : la console Windows par
         # défaut (cp1252) échoue sinon à l'encodage selon la configuration.
         bar = "#" * bar_filled + "." * (10 - bar_filled)
+        gl = t.by_evidence_type.get("guidelines", 0)
+        rs = t.by_evidence_type.get("systematic_reviews", 0)
+        rct = t.by_evidence_type.get("rct", 0)
+        dx = t.by_evidence_type.get("diagnostic_studies", 0)
         print(
             f"{t.topic_id:<32}{t.validated_count:>8}{t.candidate_count:>11}{t.retracted_count:>11}"
-            f"{(t.newest_year or '—'):>8}  {bar} {t.coverage_score:>3}%"
+            f"{(t.newest_year or '—'):>8}{gl:>4}{rs:>4}{rct:>5}{dx:>4}  {bar} {t.coverage_score:>3}%"
+            f"{t.coverage_level:>10}"
         )
+    print(
+        "\nGL = recommandations/guidelines, RS = revues systématiques/méta-analyses, "
+        "RCT = essais contrôlés randomisés, Dx = études diagnostiques."
+    )
     print(
         "\nCouverture documentaire en évolution, fondée sur des sources validées. "
         "Un sujet absent du tableau n'a encore aucun document (validé ou candidat)."
