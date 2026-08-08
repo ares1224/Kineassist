@@ -29,6 +29,16 @@ from pathlib import Path
 os.environ.setdefault("COOKIE_SECURE", "false")
 os.environ.setdefault("COOKIE_SAMESITE", "lax")
 
+# Les tests d'intégration ne doivent jamais dépendre du vrai fournisseur
+# d'embeddings Voyage AI : `hybrid_search` l'appelle pour chaque requête, et
+# le compte Voyage configuré (sans moyen de paiement, voir
+# `VoyageEmbeddingProvider`) est limité à quelques requêtes/minute — un
+# `.env` de développeur avec `EMBEDDING_PROVIDER=voyage` faisait donc
+# dépendre toute la suite d'un quota réseau partagé avec l'usage manuel de
+# l'application, avec des tests qui semblaient "bloqués" plusieurs minutes
+# (retries 429) plutôt qu'échouer proprement (observé le 2026-08-08).
+os.environ.setdefault("EMBEDDING_PROVIDER", "mock")
+
 
 def _test_db_url(url: str) -> str:
     """Ajoute le suffixe `_test` au nom de la base contenu dans `url`."""
@@ -98,6 +108,26 @@ def _ensure_test_database_exists(sync_url: str) -> None:
 # colonnes ajoutées à une table déjà existante sur la base de test persistée
 # sur disque entre deux exécutions de la suite.
 _schema_rebuilt = False
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limiter():
+    """`app.core.rate_limit.limiter` est un singleton créé une seule fois à
+    l'import du module, avec un stockage en mémoire partagé par tout le
+    process pytest (pas par test). Les routes `/auth/register` (5/min) et
+    `/auth/login` (10/min) sont volontairement strictes en production, mais
+    plusieurs tests appellent chacun ces routes pour créer leur propre
+    utilisateur — sans réinitialisation, les compteurs s'accumulent au fil
+    de la suite et finissent par déclencher un vrai 429 sur un test qui n'a
+    rien à voir avec le rate limiting (observé le 2026-08-08, une fois la
+    suite devenue assez rapide pour que plusieurs tests tombent dans la même
+    fenêtre glissante d'une minute).
+    """
+    from app.core.rate_limit import limiter
+
+    limiter.reset()
+    yield
+    limiter.reset()
 
 
 @pytest_asyncio.fixture

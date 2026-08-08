@@ -120,6 +120,16 @@ def _looks_non_clinical(sentence: str) -> bool:
     lowered = sentence.lower()
     if any(marker in lowered for marker in _NON_CLINICAL_MARKERS):
         return True
+    # Une question posée au kinésithérapeute ("Le test de skew a-t-il été
+    # réalisé ?") n'est pas une affirmation factuelle à confronter aux
+    # sources — elle n'a par nature aucun recouvrement lexical avec elles
+    # (ce n'est pas ce qu'elle cherche à faire) et se retrouvait supprimée
+    # à tort comme "non soutenue", tronquant silencieusement la question
+    # de suivi que le prompt système demande explicitement de poser
+    # (corrigé le 2026-08-08 : la question discriminante de fin de réponse
+    # disparaissait systématiquement).
+    if lowered.rstrip().endswith("?"):
+        return True
     # Un titre de section court ("**1. Hypothèses cliniques**", "**Résumé**")
     # n'est pas une affirmation clinique à vérifier contre les sources — il
     # n'a par construction aucun recouvrement lexical avec elles et serait

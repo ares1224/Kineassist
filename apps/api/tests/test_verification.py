@@ -129,6 +129,24 @@ def test_strip_unsupported_claims_preserves_numbered_markdown_structure():
     assert "**1. Hypothèses cliniques**\n" in result + "\n"
 
 
+def test_closing_discriminating_question_is_never_stripped_as_unsupported():
+    """Reproduction du bug signalé le 2026-08-08 : la question de suivi en
+    fin de réponse (ex. « Le test de skew a-t-il été réalisé ? ») n'a par
+    nature aucun recouvrement lexical avec les sources — elle n'affirme
+    rien, elle demande une information manquante — et se retrouvait
+    supprimée comme "non soutenue", tronquant silencieusement la réponse
+    juste après son dernier titre de section.
+    """
+    chunks = [_chunk("1", "Peripheral vestibular hypofunction improves with visual fixation.")]
+    answer = (
+        "Le tableau est compatible avec une atteinte vestibulaire périphérique [1].\n"
+        "Le test de skew a-t-il été réalisé ?"
+    )
+    report = verify_answer(answer, chunks)
+    result = strip_unsupported_claims(answer, report)
+    assert "Le test de skew a-t-il été réalisé ?" in result
+
+
 def test_citation_referencing_real_passage_is_not_flagged_as_missing():
     chunks = [
         _chunk(
