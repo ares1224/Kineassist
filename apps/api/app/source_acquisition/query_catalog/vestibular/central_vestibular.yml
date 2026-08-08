@@ -39,6 +39,33 @@ queries:
     frequency: monthly
     active: true
 
+  - id: hints_exam_acute_vestibular_syndrome
+    title: "HINTS dans le syndrome vestibulaire aigu"
+    objective: "Sensibilité, spécificité, limites et population d'étude du HINTS/HINTS+ pour différencier une cause périphérique d'une cause centrale dans le syndrome vestibulaire aigu"
+    query: >-
+      (HINTS OR "head impulse nystagmus test of skew")
+      AND (acute vestibular syndrome)
+      AND (sensitivity OR specificity OR diagnostic accuracy OR limitations)
+    databases: [pubmed, europe_pmc]
+    publication_types: [diagnostic_accuracy_study, systematic_review]
+    priority: 1
+    frequency: weekly
+    active: true
+
+  - id: acute_vestibular_syndrome_peripheral_vs_central
+    title: "Syndrome vestibulaire aigu — diagnostic différentiel périphérique vs central"
+    objective: "Littérature de diagnostic différentiel explicite entre névrite vestibulaire/vestibulopathie périphérique aiguë et AVC de la circulation postérieure dans le syndrome vestibulaire aigu"
+    query: >-
+      (acute vestibular syndrome)
+      AND (vestibular neuritis OR acute unilateral vestibulopathy)
+      AND (posterior circulation stroke OR central vertigo)
+      AND (differential diagnosis OR distinguish OR differentiate)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, guideline, diagnostic_accuracy_study]
+    priority: 1
+    frequency: weekly
+    active: true
+
   - id: multiple_sclerosis_vestibular_symptoms
     title: "Sclérose en plaques avec symptômes vestibulaires"
     objective: "Présentation vestibulaire de la sclérose en plaques, diagnostic différentiel"

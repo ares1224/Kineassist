@@ -124,3 +124,77 @@ queries:
     priority: 3
     frequency: monthly
     active: true
+
+  - id: cerebral_palsy_physiotherapy
+    title: "Kinésithérapie et paralysie cérébrale"
+    objective: "Preuves sur les interventions de kinésithérapie pédiatrique dans la paralysie cérébrale"
+    query: >-
+      ("Cerebral Palsy"[Mesh])
+      AND (physiotherapy OR physical therapy OR gross motor function)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, randomized_controlled_trial, guideline]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: neurological_ataxia_rehab
+    title: "Rééducation des ataxies (cérébelleuse, sensitive)"
+    objective: "Preuves sur la rééducation de l'équilibre, de la marche et de la coordination dans les ataxies"
+    query: >-
+      (cerebellar ataxia OR sensory ataxia)
+      AND (rehabilitation OR balance training OR coordination exercise)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, randomized_controlled_trial]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: peripheral_neuropathy_rehab
+    title: "Rééducation dans les neuropathies périphériques"
+    objective: "Preuves sur la rééducation (équilibre, marche, force) dans les neuropathies périphériques"
+    query: >-
+      ("Peripheral Nervous System Diseases"[Mesh] OR peripheral neuropathy)
+      AND (rehabilitation OR physiotherapy OR balance OR gait)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, randomized_controlled_trial]
+    priority: 3
+    frequency: monthly
+    active: true
+
+  - id: neuro_outcome_measures_upper_limb_balance
+    title: "Outils d'évaluation neurologiques — membre supérieur et équilibre"
+    objective: "Propriétés psychométriques du Fugl-Meyer, Berg Balance Scale, Mini-BESTest et Trunk Impairment Scale"
+    query: >-
+      ("Fugl-Meyer" OR "Berg Balance Scale" OR "Mini-BESTest" OR "Trunk Impairment Scale")
+      AND (reliability OR validity OR psychometric properties)
+      AND (neurological OR stroke)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, validation_study]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: neuro_outcome_measures_gait
+    title: "Outils d'évaluation neurologiques — marche et mobilité fonctionnelle"
+    objective: "Propriétés psychométriques du Functional Gait Assessment, Dynamic Gait Index, 10-Meter Walk Test, 6-Minute Walk Test, Timed Up and Go et Five Times Sit to Stand en neurologie"
+    query: >-
+      ("Functional Gait Assessment" OR "Dynamic Gait Index" OR "10-Meter Walk Test" OR
+       "6-Minute Walk Test" OR "Timed Up and Go" OR "Five Times Sit to Stand")
+      AND (neurological disorders OR stroke OR parkinson OR multiple sclerosis)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, validation_study]
+    priority: 2
+    frequency: monthly
+    active: true
+
+  - id: neuro_spasticity_assessment
+    title: "Évaluation de la spasticité (Ashworth, Tardieu)"
+    objective: "Propriétés psychométriques de l'échelle d'Ashworth modifiée et de l'échelle de Tardieu"
+    query: >-
+      ("Modified Ashworth Scale" OR "Tardieu Scale")
+      AND (reliability OR validity OR spasticity assessment)
+    databases: [pubmed, europe_pmc]
+    publication_types: [systematic_review, validation_study]
+    priority: 3
+    frequency: monthly
+    active: true
