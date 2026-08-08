@@ -32,6 +32,31 @@ def test_central_vestibular_disorder_derives_central():
     assert meta.peripheral_or_central == "central"
 
 
+def test_document_mentioning_both_peripheral_and_central_terms_is_mixed_not_central():
+    """Correction du biais signalé par l'utilisateur (2026-08-07) : un
+    article de diagnostic différentiel qui mentionne à la fois une cause
+    périphérique (névrite vestibulaire) et une cause centrale (AVC de la
+    circulation postérieure) — exactement le type de source le plus utile
+    pour raisonner sur un syndrome vestibulaire aigu — ne doit jamais être
+    classé "central" par défaut au seul motif qu'un terme central apparaît.
+    """
+    result = classify_document(
+        "Vestibular neuritis versus posterior circulation stroke: differentiating acute "
+        "unilateral vestibulopathy from central causes of acute vestibular syndrome"
+    )
+    meta = derive_vestibular_metadata(result.matched_term_ids, result.matched_red_flags)
+    assert meta.peripheral_or_central == "mixed"
+
+
+def test_acute_vestibular_syndrome_alone_is_neither_peripheral_nor_central():
+    """Un syndrome n'est pas un diagnostic (section 54) : "acute vestibular
+    syndrome" seul, sans terme central ou périphérique spécifique, ne doit
+    jamais être présumé central ni périphérique."""
+    result = classify_document("Acute vestibular syndrome: an approach to the dizzy patient")
+    meta = derive_vestibular_metadata(result.matched_term_ids, result.matched_red_flags)
+    assert meta.peripheral_or_central is None
+
+
 def test_acute_vestibular_syndrome_derives_red_flag_category():
     result = classify_document("Acute vestibular syndrome: distinguishing central from peripheral causes")
     meta = derive_vestibular_metadata(result.matched_term_ids, result.matched_red_flags)

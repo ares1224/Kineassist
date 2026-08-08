@@ -275,11 +275,25 @@ def derive_vestibular_metadata(
             vestibular_category = term.category.value
             break
 
-    peripheral_or_central: str | None = None
-    if matched & _CENTRAL_TERM_IDS:
+    # Quatre issues possibles (jamais seulement "central"/"peripheral") :
+    # un document qui mentionne à la fois des termes centraux et
+    # périphériques (ex. un article de diagnostic différentiel "névrite
+    # vestibulaire vs AVC de la fosse postérieure" — exactement le type de
+    # source le plus utile pour le raisonnement sur le syndrome vestibulaire
+    # aigu) ne doit JAMAIS être classé "central" par défaut : ce serait
+    # exactement le biais qui pousse le système à conclure trop vite à une
+    # cause centrale. "uncertain" (`None`) reste réservé aux documents ne
+    # mentionnant aucun des deux — jamais deviné.
+    has_central = bool(matched & _CENTRAL_TERM_IDS)
+    has_peripheral = bool(matched & _PERIPHERAL_TERM_IDS)
+    if has_central and has_peripheral:
+        peripheral_or_central = "mixed"
+    elif has_central:
         peripheral_or_central = "central"
-    elif matched & _PERIPHERAL_TERM_IDS:
+    elif has_peripheral:
         peripheral_or_central = "peripheral"
+    else:
+        peripheral_or_central = None  # "uncertain" : non déterminable depuis les termes trouvés
 
     affected_canal = next(
         (canal for term_id, canal in _CANAL_BY_TERM_ID.items() if term_id in matched), None
