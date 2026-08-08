@@ -1,5 +1,5 @@
 from app.rag.fusion import RetrievedChunk
-from app.rag.verification import ClaimStatus, DocumentationLevel, verify_answer
+from app.rag.verification import ClaimStatus, DocumentationLevel, strip_unsupported_claims, verify_answer
 
 
 def _chunk(cid: str, content: str) -> RetrievedChunk:
@@ -92,6 +92,41 @@ def test_faithful_french_translation_of_english_source_is_not_stripped():
     assert report.citation_missing_count == 0
     assert report.claims[0].status == ClaimStatus.PARTIALLY_SUPPORTED
     assert report.documentation_level != DocumentationLevel.INSUFFICIENT
+
+
+def test_strip_unsupported_claims_preserves_numbered_markdown_structure():
+    """Reproduction du bug signalé le 2026-08-08 : un découpage "phrase par
+    phrase" naïf confondait les marqueurs de liste markdown ("1.", "2.")
+    avec des fins de phrase, et le recollage à plat produisait des titres
+    numérotés incohérents ("**1. 2. Hypothèses...") dès qu'une phrase du
+    milieu d'un paragraphe était supprimée. La ligne non soutenue doit
+    disparaître proprement, sans corrompre les lignes voisines.
+    """
+    chunks = [
+        _chunk(
+            "1",
+            "Peripheral nystagmus does not change direction and decreases with visual "
+            "fixation, unlike central patterns such as gaze-evoked nystagmus.",
+        ),
+    ]
+    answer = (
+        "**1. Hypothèses cliniques**\n"
+        "Le nystagmus périphérique ne change pas de direction et décélère avec la "
+        "fixation visuelle, contrairement aux patterns centraux comme le nystagmus "
+        "gaze-evoked [1].\n"
+        "Le patient a forcément une sclérose en plaques sous-jacente non diagnostiquée.\n"
+        "**2. Résumé**\n"
+        "Le tableau reste à confronter à l'examen clinique."
+    )
+    report = verify_answer(answer, chunks)
+    result = strip_unsupported_claims(answer, report)
+
+    assert "**1. Hypothèses cliniques**" in result
+    assert "**2. Résumé**" in result
+    assert "sclérose en plaques sous-jacente non diagnostiquée" not in result
+    # Les titres ne doivent jamais se retrouver fusionnés sur une même ligne.
+    assert "**1. **2." not in result
+    assert "**1. Hypothèses cliniques**\n" in result + "\n"
 
 
 def test_citation_referencing_real_passage_is_not_flagged_as_missing():
