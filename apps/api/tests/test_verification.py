@@ -252,6 +252,33 @@ def test_closing_safety_synthesis_paragraph_is_preserved():
     assert "réévaluation médicale urgente" in result
 
 
+def test_blank_line_between_surviving_paragraphs_is_preserved():
+    """Deux paragraphes distincts qui survivent tous les deux ne doivent pas
+    se retrouver recollés en un seul paragraphe visuel : un simple "\\n" ne
+    crée pas de nouveau paragraphe en Markdown, contrairement à "\\n\\n" —
+    la réponse finale semblait alors « plus condensée » que le brouillon dès
+    qu'une phrase intermédiaire (même non liée aux deux paragraphes
+    survivants) était retirée entre eux (trouvé le 2026-08-09).
+    """
+    chunks = [
+        _chunk(
+            "1",
+            "Vestibular rehabilitation improves postural control and reduces fall risk "
+            "in peripheral hypofunction.",
+        )
+    ]
+    answer = (
+        "La rééducation vestibulaire améliore le contrôle postural [1].\n\n"
+        "Le patient a certainement une sclérose en plaques non diagnostiquée au passage.\n\n"
+        "Elle réduit également le risque de chute selon les données disponibles [1]."
+    )
+    report = verify_answer(answer, chunks)
+    result = strip_unsupported_claims(answer, report)
+    assert "\n\n" in result
+    paragraphs = [p for p in result.split("\n\n") if p]
+    assert len(paragraphs) == 2
+
+
 def test_orphaned_header_with_no_surviving_content_is_removed():
     """Garde-fou de dernier recours (section 7) : un titre dont tout le
     contenu a été retiré (cas non couvert par les assouplissements

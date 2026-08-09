@@ -410,14 +410,30 @@ def strip_unsupported_claims(answer: str, report: VerificationReport) -> str:
             "la situation clinique ou à identifier les informations manquantes."
         )
 
-    lines: list[list[str]] = []
+    grouped: list[tuple[int, list[str]]] = []
     current_line_index: int | None = None
     for claim in kept:
         if claim.line_index != current_line_index:
-            lines.append([])
+            grouped.append((claim.line_index, []))
             current_line_index = claim.line_index
-        lines[-1].append(claim.sentence)
-    reconstructed_lines = [" ".join(parts) for parts in lines]
+        grouped[-1][1].append(claim.sentence)
+
+    # Un saut de ligne VIDE entre deux lignes source (paragraphes séparés
+    # dans le brouillon) doit survivre à la reconstruction : en Markdown, un
+    # simple "\n" entre deux lignes de texte ne crée pas de nouveau
+    # paragraphe (contrairement à "\n\n"), donc deux paragraphes distincts
+    # se retrouvaient recollés visuellement en un seul dès que l'un d'eux
+    # perdait une phrase entre les deux — la réponse finale semblait alors
+    # « plus condensée » que le brouillon même quand aucun contenu utile
+    # n'avait disparu (trouvé le 2026-08-09 en travaillant la fluidité de
+    # lecture des réponses).
+    reconstructed_lines: list[str] = []
+    previous_line_index: int | None = None
+    for line_index, parts in grouped:
+        if previous_line_index is not None and line_index - previous_line_index > 1:
+            reconstructed_lines.append("")
+        reconstructed_lines.append(" ".join(parts))
+        previous_line_index = line_index
     return "\n".join(_drop_orphaned_headers(reconstructed_lines))
 
 
@@ -434,7 +450,11 @@ def _drop_orphaned_headers(lines: list[str]) -> list[str]:
     result: list[str] = []
     for i, line in enumerate(lines):
         if _is_header_line(line):
-            next_line = lines[i + 1] if i + 1 < len(lines) else None
+            # Ignore les lignes vides (séparateurs de paragraphe) en
+            # cherchant la prochaine ligne réelle, sans quoi un titre suivi
+            # d'un saut de paragraphe puis d'un autre titre échapperait à
+            # tort à ce garde-fou.
+            next_line = next((l for l in lines[i + 1 :] if l), None)
             if next_line is None or _is_header_line(next_line):
                 continue
         result.append(line)
