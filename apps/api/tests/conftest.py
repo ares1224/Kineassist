@@ -39,6 +39,16 @@ os.environ.setdefault("COOKIE_SAMESITE", "lax")
 # (retries 429) plutôt qu'échouer proprement (observé le 2026-08-08).
 os.environ.setdefault("EMBEDDING_PROVIDER", "mock")
 
+# Même principe pour le fournisseur LLM (section 8+) : `LLM_PROVIDER=groq`
+# dans `.env` d'un développeur faisait exécuter de vrais appels à l'API Groq
+# payante à chaque test d'intégration passant par `/conversations/.../
+# messages` (confirmé le 2026-08-09 : logs "provider=groq" pendant la suite
+# de tests) — même risque de quota/latence partagé que pour Voyage, sur un
+# chemin encore plus fréquemment testé. `MockLLMProvider` restitue
+# fidèlement le passage `[1]` du prompt (voir `app/llm/mock_provider.py`),
+# suffisant pour exercer citations/vérification/abstention de bout en bout.
+os.environ.setdefault("LLM_PROVIDER", "mock")
+
 
 def _test_db_url(url: str) -> str:
     """Ajoute le suffixe `_test` au nom de la base contenu dans `url`."""

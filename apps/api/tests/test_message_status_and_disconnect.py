@@ -223,6 +223,52 @@ async def test_retry_regenerates_failed_message_without_duplicating_user_message
     assert regenerated["content"]
 
 
+async def test_truncated_generation_is_marked_failed_not_completed(db_session, monkeypatch):
+    """Reproduction du bug signalé le 2026-08-09 (section 21/22) : une
+    réponse coupée en plein mot par `max_completion_tokens` (Groq renvoie
+    `finish_reason: "length"`) ne doit jamais être persistée/affichée comme
+    "completed" — elle doit suivre le chemin d'échec existant (statut
+    "failed", bouton Réessayer déjà en place), jamais un statut silencieux.
+    """
+    await _seed_validated_document(db_session, "Contenu de test sur la tendinopathie de la coiffe des rotateurs.")
+
+    from collections.abc import AsyncIterator
+
+    from app.llm.base import LLMProvider
+    from app.llm.models import LLMRequest, LLMResponse
+
+    class _TruncatingProvider(LLMProvider):
+        def __init__(self) -> None:
+            self.last_finish_reason: str | None = None
+
+        async def stream(self, request: LLMRequest) -> AsyncIterator[str]:
+            yield "Réaliser le test de sk"
+            self.last_finish_reason = "length"
+
+        async def generate(self, request: LLMRequest) -> LLMResponse:
+            raise NotImplementedError
+
+    monkeypatch.setattr(
+        "app.routers.conversations.get_llm_provider", lambda: _TruncatingProvider()
+    )
+
+    async with await _client() as client:
+        conversation_id = await _make_approved_kine_and_conversation(
+            db_session, client, "kine.truncated@example.com"
+        )
+
+        resp = await client.post(
+            f"/conversations/{conversation_id}/messages",
+            json={"content": "Douleur liée à une tendinopathie de la coiffe des rotateurs."},
+        )
+        assert resp.status_code == 200
+
+        detail = await client.get(f"/conversations/{conversation_id}")
+        assistant_message = next(m for m in detail.json()["messages"] if m["role"] == "assistant")
+
+    assert assistant_message["status"] == "failed"
+
+
 async def test_retry_rejects_non_failed_message(db_session):
     await _seed_validated_document(db_session, "Contenu de test sur la tendinopathie de la coiffe des rotateurs.")
 

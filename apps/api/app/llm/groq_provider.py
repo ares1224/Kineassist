@@ -99,6 +99,7 @@ class GroqLLMProvider(LLMProvider):
         self._max_completion_tokens = max_completion_tokens
         self._reasoning_effort = reasoning_effort
         self._client = new_http_client(self.BASE_URL, timeout=60.0)
+        self.last_finish_reason: str | None = None
 
     def _payload(self, request: LLMRequest) -> dict:
         payload: dict = {
@@ -170,6 +171,16 @@ class GroqLLMProvider(LLMProvider):
                             text = choice.get("delta", {}).get("content")
                             if text:
                                 yield text
+                            # Le dernier chunk du flux porte `finish_reason`
+                            # (les autres l'ont à `null`) — "length" signale
+                            # que `max_completion_tokens` a été atteint avant
+                            # la fin naturelle de la réponse, jamais visible
+                            # dans le texte lui-même (section 21/22 : une
+                            # réponse tronquée en plein mot ne doit jamais
+                            # être marquée "completed").
+                            finish_reason = choice.get("finish_reason")
+                            if finish_reason:
+                                self.last_finish_reason = finish_reason
                     return
             except (httpx.TimeoutException, httpx.NetworkError) as exc:
                 if attempt >= _MAX_ATTEMPTS:

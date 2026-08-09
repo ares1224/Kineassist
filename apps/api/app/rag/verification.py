@@ -58,6 +58,22 @@ _FORBIDDEN_ABSOLUTE_PHRASES = (
     "vous pouvez exclure", "c'est certainement", "sans aucun doute",
 )
 
+# Une phrase de synthèse finale orientant vers une réévaluation/réorientation
+# médicale (ex. « réévaluation médicale urgente si les signes pointent vers
+# une cause centrale ») combine souvent plusieurs éléments déjà évoqués plus
+# haut sans reprendre le vocabulaire d'une source précise ni porter de
+# citation propre — ce n'est pas une affirmation nouvelle à prouver, c'est
+# une consigne de sécurité (ne jamais couper court sans mentionner quand une
+# réorientation s'impose). Ces phrases disparaissaient encore après le
+# correctif du 2026-08-09 sur les titres/hypothèses car elles ne sont
+# généralement pas sous un titre "Hypothèses"/"Ce qui manque encore" — ce
+# sont des paragraphes de clôture indépendants.
+_SAFETY_SYNTHESIS_MARKERS = (
+    "réévaluation médicale", "réorientation médicale", "évaluation médicale",
+    "avis médical", "orienter la prise en charge", "consultation en urgence",
+    "orientation médicale",
+)
+
 
 class ClaimStatus(str, Enum):
     SUPPORTED = "soutenue"
@@ -289,6 +305,15 @@ def _claim_status(
             chunks[n - 1].chunk_id for n in sorted(cited_numbers) if n - 1 < len(chunks)
         ]
     elif (
+        any(marker in sentence.lower() for marker in _SAFETY_SYNTHESIS_MARKERS)
+        and not any(phrase in sentence.lower() for phrase in _FORBIDDEN_ABSOLUTE_PHRASES)
+    ):
+        # Paragraphe de clôture orientant vers une réévaluation médicale —
+        # voir `_SAFETY_SYNTHESIS_MARKERS`. Indépendant du titre de section
+        # (contrairement au cas précédent) : ce type de phrase apparaît
+        # typiquement en dehors de toute section structurée.
+        status = ClaimStatus.PARTIALLY_SUPPORTED
+    elif (
         under_lenient_header
         and _STRUCTURAL_LINE_RE.match(sentence)
         and not any(phrase in sentence.lower() for phrase in _FORBIDDEN_ABSOLUTE_PHRASES)
@@ -392,4 +417,25 @@ def strip_unsupported_claims(answer: str, report: VerificationReport) -> str:
             lines.append([])
             current_line_index = claim.line_index
         lines[-1].append(claim.sentence)
-    return "\n".join(" ".join(parts) for parts in lines)
+    reconstructed_lines = [" ".join(parts) for parts in lines]
+    return "\n".join(_drop_orphaned_headers(reconstructed_lines))
+
+
+def _drop_orphaned_headers(lines: list[str]) -> list[str]:
+    """Garde-fou de dernier recours (section 7) : même une fois les causes
+    connues de perte de contenu corrigées (voir les fonctions ci-dessus),
+    ne jamais laisser un titre de section sans aucun contenu en dessous —
+    par exemple si un cas non anticipé fait disparaître tout le corps d'une
+    section tout en laissant son titre intact. Un titre est retiré
+    seulement s'il est immédiatement suivi d'un autre titre ou de la fin du
+    texte ; un titre suivi d'au moins une ligne de contenu réel est
+    toujours conservé tel quel.
+    """
+    result: list[str] = []
+    for i, line in enumerate(lines):
+        if _is_header_line(line):
+            next_line = lines[i + 1] if i + 1 < len(lines) else None
+            if next_line is None or _is_header_line(next_line):
+                continue
+        result.append(line)
+    return result

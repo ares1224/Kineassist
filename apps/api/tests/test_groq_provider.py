@@ -55,6 +55,41 @@ async def test_done_marker_does_not_produce_a_chunk(provider):
 
 
 @pytest.mark.asyncio
+async def test_last_finish_reason_stays_none_on_normal_completion(provider):
+    """Le champ `finish_reason` du dernier chunk Groq vaut "stop" en fin de
+    réponse normale — ne doit jamais être interprété comme une troncature.
+    """
+    [c async for c in provider.stream(_request())]
+    assert provider.last_finish_reason != "length"
+
+
+@pytest.mark.asyncio
+async def test_last_finish_reason_captures_length_on_truncation():
+    """Reproduction du bug de troncature signalé le 2026-08-08/09 : quand
+    `max_completion_tokens` est atteint avant la fin naturelle de la
+    réponse, Groq renvoie `finish_reason: "length"` sur le dernier chunk —
+    jamais visible dans le texte lui-même. Le fournisseur doit exposer
+    cette information pour que l'appelant ne persiste jamais un tel
+    brouillon comme "completed" (voir `app/routers/conversations.py`).
+    """
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = (
+            f"data: {json.dumps({'choices': [{'delta': {'content': 'Réaliser le test de sk'}}]})}\n\n"
+            f"data: {json.dumps({'choices': [{'delta': {}, 'finish_reason': 'length'}]})}\n\n"
+            "data: [DONE]\n\n"
+        ).encode("utf-8")
+        return httpx.Response(200, content=body, headers={"content-type": "text/event-stream"})
+
+    p = GroqLLMProvider(api_key="fake-key", model="llama-3.3-70b-versatile")
+    p._client = httpx.AsyncClient(base_url=p.BASE_URL, transport=httpx.MockTransport(handler))
+
+    assert p.last_finish_reason is None
+    [c async for c in p.stream(_request())]
+    assert p.last_finish_reason == "length"
+
+
+@pytest.mark.asyncio
 async def test_error_status_raises_runtime_error():
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(401, content=b'{"error": "invalid api key"}')

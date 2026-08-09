@@ -252,6 +252,17 @@ async def _generate_and_persist_reply(
                     await emit("status", {"status": "generating"})
                     await emit("token", {"content": assistant_content})
                 else:
+                    # Section 23 : le brouillon n'est plus révélé au fil de la
+                    # génération. Un kiné qui regarde une réponse se construire
+                    # phrase par phrase, puis la voit brutalement remplacée par
+                    # une version plus pauvre une fois la vérification passée,
+                    # perçoit ça comme un bug — même quand le remplacement est
+                    # justifié (affirmation non soutenue retirée). On accumule
+                    # donc le flux Groq silencieusement et on ne révèle que le
+                    # contenu déjà vérifié, en un seul événement "token" (corrigé
+                    # le 2026-08-09 — l'événement "revised" séparé n'est alors
+                    # plus nécessaire : il n'y a plus de version antérieure
+                    # affichée à corriger).
                     await emit("status", {"status": "generating"})
                     user_prompt = build_user_prompt(history, cleaned_text, selection.selected)
                     provider = get_llm_provider()
@@ -260,13 +271,25 @@ async def _generate_and_persist_reply(
                         LLMRequest(system_prompt=SYSTEM_PROMPT, user_prompt=user_prompt)
                     ):
                         raw_chunks.append(token)
-                        await emit("token", {"content": token})
                     raw_answer = "".join(raw_chunks)
+
+                    if provider.last_finish_reason == "length":
+                        # Ne jamais faire vérifier/persister comme
+                        # "completed" un brouillon coupé en plein mot — la
+                        # vérification pourrait même l'aggraver (une phrase
+                        # tronquée ressemble à une affirmation non soutenue
+                        # et se ferait retirer, cachant la vraie cause). On
+                        # route donc vers le chemin d'échec existant (statut
+                        # "failed", bouton Réessayer déjà en place, section
+                        # 22) plutôt que d'introduire un statut dédié.
+                        raise RuntimeError(
+                            "Réponse tronquée avant la fin de la génération "
+                            "(finish_reason=length, max_completion_tokens atteint)."
+                        )
 
                     await emit("status", {"status": "verifying"})
                     finalized = finalize_answer(raw_answer, selection.selected, cleaned_text)
-                    if finalized.content != raw_answer:
-                        await emit("revised", {"content": finalized.content})
+                    await emit("token", {"content": finalized.content})
                     assistant_content = finalized.content
                     documentation_level = DBDocumentationLevel(finalized.documentation_level.value)
                     citations = finalized.citations

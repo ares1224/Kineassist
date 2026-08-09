@@ -15,7 +15,16 @@ import type { Citation, Conversation, ConversationDetail, Message } from "@/lib/
 // bloqué (proxy, coupure réseau) et on bascule sur une vérification directe
 // du statut du message côté serveur plutôt que de laisser l'utilisateur
 // face à un indicateur figé indéfiniment (section 30).
-const WATCHDOG_TIMEOUT_MS = 12_000;
+//
+// 25s (pas 12s) : depuis le 2026-08-09, le brouillon n'est plus révélé
+// token par token pendant la génération (il l'est une seule fois, déjà
+// vérifié — voir `apps/api/app/routers/conversations.py`), donc plus aucun
+// événement "token" n'arrive pour réinitialiser le watchdog entre le statut
+// "generating" et la réponse finale. Les latences Groq réellement observées
+// (génération + vérification) vont de quelques secondes à ~50s selon la
+// longueur de la réponse ; 12s aurait déclenché le mode "secours" (bascule
+// sur sondage direct du serveur) sur la plupart des réponses normales.
+const WATCHDOG_TIMEOUT_MS = 25_000;
 const FALLBACK_POLL_INTERVAL_MS = 2_500;
 const FALLBACK_POLL_MAX_ATTEMPTS = 24; // ~60s
 
@@ -74,13 +83,6 @@ export function ChatView({ conversationId }: { conversationId: string | null }) 
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
     setShowScrollToBottom(false);
   }
-
-  // Suit toujours la dernière valeur affichée, pour être lue au moment de
-  // l'événement "completed" sans dépendre d'une closure obsolète.
-  const streamingContentRef = useRef("");
-  useEffect(() => {
-    streamingContentRef.current = streamingText ?? "";
-  }, [streamingText]);
 
   const watchdogTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pollCancelledRef = useRef(false);
@@ -208,6 +210,19 @@ export function ChatView({ conversationId }: { conversationId: string | null }) 
     setStatusLabel(null);
     let pendingCitations: Citation[] | null = null;
     let assistantMessageId: string | null = null;
+    // Accumulateur synchrone, lu par `onCompleted`/`onServerError`. Une
+    // précédente version lisait un ref synchronisé depuis `streamingText`
+    // via un `useEffect` — correct tant que Groq streamait token par token
+    // avec un délai naturel entre chaque, mais depuis le 2026-08-09 le
+    // contenu final (déjà vérifié) arrive en un seul événement "token"
+    // immédiatement suivi de "citations" puis "completed" : ces événements
+    // pouvaient être traités avant que l'effet de synchronisation n'ait eu
+    // l'occasion de s'exécuter, ce qui faisait lire une valeur encore vide
+    // à `onCompleted` (contenu bien persisté en base, mais jamais affiché à
+    // l'écran tant que la page n'était pas rechargée). Une variable de
+    // fermeture simple, mise à jour de façon synchrone dans `onToken`, n'a
+    // pas ce problème.
+    let latestContent = "";
 
     const handlers: StreamHandlers = {
       onStatus: (s, messageId) => {
@@ -218,10 +233,14 @@ export function ChatView({ conversationId }: { conversationId: string | null }) 
         }
       },
       onToken: (text) => {
+        latestContent += text;
         setStreamingText((prev) => (prev ?? "") + text);
         if (assistantMessageId) resetWatchdog(targetId, assistantMessageId, options.replacingId);
       },
-      onRevised: (fullContent) => setStreamingText(fullContent),
+      onRevised: (fullContent) => {
+        latestContent = fullContent;
+        setStreamingText(fullContent);
+      },
       onCitations: (citations) => {
         pendingCitations = citations as Citation[];
       },
@@ -231,7 +250,7 @@ export function ChatView({ conversationId }: { conversationId: string | null }) 
         finalizeCompletedMessage(
           targetId,
           meta.message_id,
-          streamingContentRef.current,
+          latestContent,
           meta.documentation_level,
           pendingCitations,
           options.replacingId
@@ -252,7 +271,7 @@ export function ChatView({ conversationId }: { conversationId: string | null }) 
       },
       onServerError: (info) => {
         clearWatchdog();
-        markMessageFailed(info.message_id, streamingContentRef.current, options.replacingId);
+        markMessageFailed(info.message_id, latestContent, options.replacingId);
         setSending(false);
         setStreamingText(null);
         setStatusLabel(null);

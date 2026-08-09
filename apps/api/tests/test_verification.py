@@ -116,7 +116,7 @@ def test_strip_unsupported_claims_preserves_numbered_markdown_structure():
         "gaze-evoked [1].\n"
         "Le patient a forcément une sclérose en plaques sous-jacente non diagnostiquée.\n"
         "**2. Résumé**\n"
-        "Le tableau reste à confronter à l'examen clinique."
+        "Le nystagmus périphérique décélère avec la fixation visuelle [1]."
     )
     report = verify_answer(answer, chunks)
     result = strip_unsupported_claims(answer, report)
@@ -234,6 +234,41 @@ def test_missing_information_items_under_uncertainty_header_are_preserved():
     result = strip_unsupported_claims(answer, report)
     assert "Résultat du Head-Impulse Test" in result
     assert "test de skew positif" in result
+
+
+def test_closing_safety_synthesis_paragraph_is_preserved():
+    """Reproduction du dernier élément encore perdu après le correctif du
+    2026-08-09 (headers/hypothèses/incertitudes) : un paragraphe de clôture
+    orientant vers une réévaluation médicale, hors de toute section
+    structurée, n'a pas de citation propre et disparaissait encore.
+    """
+    chunks = [_chunk("1", "Contenu documentaire sans rapport direct avec cette phrase de synthèse.")]
+    answer = (
+        "Cette information vous permettra de mieux orienter la prise en charge "
+        "(réévaluation médicale urgente si les signes pointent vers une cause centrale)."
+    )
+    report = verify_answer(answer, chunks)
+    result = strip_unsupported_claims(answer, report)
+    assert "réévaluation médicale urgente" in result
+
+
+def test_orphaned_header_with_no_surviving_content_is_removed():
+    """Garde-fou de dernier recours (section 7) : un titre dont tout le
+    contenu a été retiré (cas non couvert par les assouplissements
+    ci-dessus, ex. hors d'un titre "Hypothèses"/"manque") ne doit jamais
+    rester affiché seul, sans aucune ligne en dessous.
+    """
+    chunks = [_chunk("1", "Contenu documentaire totalement sans rapport avec la phrase suivante.")]
+    answer = (
+        "**Résumé**\n"
+        "Le patient a inventé une affirmation totalement fantaisiste sans aucun lien.\n"
+        "**Conclusion**\n"
+        "La rééducation active est recommandée dans ce contexte [1]."
+    )
+    report = verify_answer(answer, chunks)
+    result = strip_unsupported_claims(answer, report)
+    assert "**Résumé**" not in result
+    assert "**Conclusion**" in result
 
 
 def test_hypothesis_naming_with_absolute_certainty_language_is_still_dropped():
