@@ -264,7 +264,7 @@ async def _generate_and_persist_reply(
                     raw_answer = "".join(raw_chunks)
 
                     await emit("status", {"status": "verifying"})
-                    finalized = finalize_answer(raw_answer, selection.selected)
+                    finalized = finalize_answer(raw_answer, selection.selected, cleaned_text)
                     if finalized.content != raw_answer:
                         await emit("revised", {"content": finalized.content})
                     assistant_content = finalized.content

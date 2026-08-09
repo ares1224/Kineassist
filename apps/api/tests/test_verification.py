@@ -147,6 +147,125 @@ def test_closing_discriminating_question_is_never_stripped_as_unsupported():
     assert "Le test de skew a-t-il été réalisé ?" in result
 
 
+def test_bold_only_header_without_list_marker_is_never_stripped():
+    """Reproduction du bug signalé le 2026-08-09 : un titre purement en gras
+    ("**Hypothèses cliniques en cours**", sans "1." ni puce en tête) n'était
+    pas reconnu comme un titre par le garde-fou existant (qui exige un
+    marqueur de liste) et se faisait supprimer comme "non soutenu", laissant
+    des sections vides ou orphelines de leur titre alors que le brouillon
+    initial était complet.
+    """
+    chunks = [_chunk("1", "Vestibular rehabilitation improves postural control.")]
+    answer = (
+        "**Hypothèses cliniques en cours**\n"
+        "La rééducation vestibulaire améliore le contrôle postural [1]."
+    )
+    report = verify_answer(answer, chunks)
+    result = strip_unsupported_claims(answer, report)
+    assert "**Hypothèses cliniques en cours**" in result
+
+
+def test_reported_fact_restating_the_kine_message_is_preserved():
+    """Reproduction du bug signalé le 2026-08-09 : une phrase qui reflète
+    simplement ce que le kiné vient de rapporter ("vertige continu depuis
+    plusieurs heures...") n'a par nature aucun recouvrement avec un article
+    PubMed — ce n'est pas une affirmation clinique à sourcer — et se
+    faisait supprimer comme "non soutenue", faisant disparaître du contexte
+    factuel pourtant nécessaire à la suite du raisonnement.
+    """
+    chunks = [_chunk("1", "Some unrelated content about tendinopathy.")]
+    question = (
+        "Patient de 60 ans, vertige continu depuis plusieurs heures, nausees. "
+        "Nystagmus spontane present. Difficulte a marcher, necessite un appui."
+    )
+    answer = "Vertige continu depuis plusieurs heures, nausées, difficulté à marcher nécessitant un appui."
+    report = verify_answer(answer, chunks, question=question)
+    assert report.claims[0].status == ClaimStatus.SUPPORTED
+    result = strip_unsupported_claims(answer, report)
+    assert "Vertige continu" in result
+
+
+def test_central_hypothesis_under_differential_header_is_not_dropped_asymmetrically():
+    """Reproduction en direct du bug le plus critique signalé le 2026-08-09 :
+    sur le pipeline réel (AVS, HIT/skew non réalisés), l'hypothèse
+    PÉRIPHÉRIQUE survivait car le brouillon reprenait mot pour mot un terme
+    anglais de la source ("acute unilateral vestibulopathy"), alors que
+    l'hypothèse CENTRALE ("AVC du territoire postérieur"), sans terme
+    anglais copié ni citation sur cette ligne précise, était supprimée. Une
+    ligne qui se contente de NOMMER une hypothèse dans une liste de
+    différentiel (jamais une affirmation catégorique) doit survivre même
+    sans grounding lexical direct — c'est une consigne de sécurité du
+    prompt système (ne jamais omettre la possibilité centrale), pas un fait
+    à prouver.
+    """
+    chunks = [
+        _chunk(
+            "1",
+            "Acute unilateral vestibulopathy diagnostic criteria include continuous "
+            "vertigo, spontaneous nystagmus and abnormal head impulse test.",
+        ),
+    ]
+    answer = (
+        "**Hypothèses cliniques en cours**\n"
+        "1. Syndrome vestibulaire aigu d'origine périphérique (acute unilateral "
+        "vestibulopathy) [1]\n"
+        "2. AVS d'origine centrale (ex accident vasculaire cérébral du territoire "
+        "postérieur)"
+    )
+    report = verify_answer(answer, chunks)
+    result = strip_unsupported_claims(answer, report)
+    assert "AVS d'origine centrale" in result
+    assert "Syndrome vestibulaire aigu d'origine périphérique" in result
+
+
+def test_missing_information_items_under_uncertainty_header_are_preserved():
+    """Reproduction du bug signalé le 2026-08-09 : une liste sous "Ce qui
+    manque encore" énumère des éléments PAS ENCORE CONNUS — on ne peut pas
+    citer une source pour prouver qu'une information manque. Ces items se
+    faisaient supprimer un par un (2 sur 3 dans le cas réel reproduit).
+    """
+    chunks = [_chunk("1", "Contenu documentaire sans rapport avec ces items.")]
+    answer = (
+        "**Ce qui manque encore**\n"
+        "- Résultat du Head-Impulse Test (normal → suggère central ; anormal → périphérique).\n"
+        "- Présence ou absence d'un test de skew positif (déviation verticale = signe central)."
+    )
+    report = verify_answer(answer, chunks)
+    result = strip_unsupported_claims(answer, report)
+    assert "Résultat du Head-Impulse Test" in result
+    assert "test de skew positif" in result
+
+
+def test_hypothesis_naming_with_absolute_certainty_language_is_still_dropped():
+    """Garde-fou : l'assouplissement pour les lignes de différentiel ne doit
+    jamais couvrir une affirmation formulée avec une certitude absolue
+    (`_FORBIDDEN_ABSOLUTE_PHRASES`) — même sous un titre "Hypothèses".
+    """
+    chunks = [_chunk("1", "Contenu documentaire sans rapport.")]
+    answer = (
+        "**Hypothèses cliniques**\n"
+        "1. Il s'agit certainement d'un accident vasculaire cérébral."
+    )
+    report = verify_answer(answer, chunks)
+    result = strip_unsupported_claims(answer, report)
+    assert "accident vasculaire cérébral" not in result
+
+
+def test_fabricated_claim_unrelated_to_any_passage_or_question_still_dropped():
+    """Garde-fou de non-régression : les assouplissements ci-dessus (phrase
+    reflétant le message du kiné, synthèse multi-passages) ne doivent pas
+    élargir la porte à une affirmation réellement inventée, sans rapport ni
+    avec les sources ni avec ce que le kiné a rapporté.
+    """
+    chunks = [_chunk("1", "La marche nordique améliore la capacité cardio-respiratoire.")]
+    question = "Douleur au genou après course à pied."
+    answer = "Le patient présente une rupture certaine du ligament croisé antérieur controlatéral."
+    report = verify_answer(answer, chunks, question=question)
+    assert report.claims[0].status == ClaimStatus.UNSUPPORTED
+    result = strip_unsupported_claims(answer, report)
+    assert "ligament croisé antérieur" not in result
+
+
 def test_citation_referencing_real_passage_is_not_flagged_as_missing():
     chunks = [
         _chunk(

@@ -132,7 +132,9 @@ class FinalizedAnswer:
     verification: VerificationReport | None = None
 
 
-def finalize_answer(raw_answer: str, passages: list[RetrievedChunk]) -> FinalizedAnswer:
+def finalize_answer(
+    raw_answer: str, passages: list[RetrievedChunk], question: str | None = None
+) -> FinalizedAnswer:
     if not raw_answer.strip():
         # Le fournisseur LLM a renvoyé un texte vide (ex. budget de
         # génération épuisé par le raisonnement interne d'un modèle de
@@ -140,7 +142,7 @@ def finalize_answer(raw_answer: str, passages: list[RetrievedChunk]) -> Finalize
         # message assistant vide (section 32) : c'est précisément le bug
         # « réponse invisible » à éviter. On substitue le message
         # d'abstention plutôt que de laisser `content` vide.
-        report = verify_answer("", passages)
+        report = verify_answer("", passages, question)
         return FinalizedAnswer(
             content=ABSTENTION_MESSAGE,
             documentation_level=DocumentationLevel.INSUFFICIENT,
@@ -148,7 +150,7 @@ def finalize_answer(raw_answer: str, passages: list[RetrievedChunk]) -> Finalize
             verification=report,
         )
 
-    report = verify_answer(raw_answer, passages)
+    report = verify_answer(raw_answer, passages, question)
     content = raw_answer
     if (
         report.unsupported_count > 0
@@ -157,7 +159,7 @@ def finalize_answer(raw_answer: str, passages: list[RetrievedChunk]) -> Finalize
     ):
         content = strip_unsupported_claims(raw_answer, report)
         # Une seconde vérification sur le texte nettoyé affine le niveau affiché.
-        report = verify_answer(content, passages)
+        report = verify_answer(content, passages, question)
 
     citations = [
         {

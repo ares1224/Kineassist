@@ -32,6 +32,17 @@ _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])[ \t]+")
 _STRUCTURAL_LINE_RE = re.compile(r"^\s*(\*\*)?(\d+[.)]|[-*•])\s")
 _STRUCTURAL_LINE_MAX_LEN = 100
 
+# Un titre purement en gras sans marqueur de liste ("**Hypothèses cliniques
+# en cours**", "**Ce qui manque encore**") est un cas de titre tout aussi
+# légitime que "**1. Hypothèses**", mais `_STRUCTURAL_LINE_RE` ne le
+# reconnaît pas (pas de chiffre/puce en tête) : il tombait dans le scoring
+# de recouvrement lexical, où un titre n'a par construction aucune chance de
+# matcher une source, et se faisait supprimer comme "non soutenu" — ce qui
+# laissait la section suivante orpheline de son titre, ou pire, un titre
+# sans aucun contenu en dessous (bug signalé le 2026-08-09 : sections
+# affichées vides malgré un brouillon complet).
+_BOLD_ONLY_LINE_RE = re.compile(r"^\*\*[^*]+\*\*[:\s]*$")
+
 _NON_CLINICAL_MARKERS = (
     "je ne dispose pas", "je peux vous aider", "pouvez-vous préciser",
     "avez-vous", "quels tests", "quelle est", "n'hésitez pas",
@@ -90,26 +101,57 @@ class VerificationReport:
     citation_missing_count: int = 0
 
 
-def _split_units(text: str) -> list[tuple[int, str]]:
-    """Découpe le texte en unités vérifiables `(index_de_ligne, texte)`.
+_HYPOTHESIS_HEADER_MARKERS = ("hypothès", "différentiel", "diagnostic différentiel")
+
+# Une liste sous un titre "Ce qui manque encore" / "Informations manquantes"
+# / "Incertitudes" énumère par nature des ÉLÉMENTS PAS ENCORE CONNUS — on ne
+# peut pas citer de source pour prouver qu'une information manque. Comme
+# pour les hypothèses, exiger le même barème que pour une affirmation
+# factuelle faisait disparaître ces items un par un (bug signalé le
+# 2026-08-09, reproduit en direct : 2 des 3 items "Ce qui manque encore"
+# supprimés alors que le brouillon initial les listait tous).
+_UNCERTAINTY_HEADER_MARKERS = ("manque", "incertitude", "information manquante")
+
+
+def _is_header_line(line: str) -> bool:
+    return (_STRUCTURAL_LINE_RE.match(line) and len(line) <= _HEADER_MAX_LEN) or bool(
+        _BOLD_ONLY_LINE_RE.match(line) and len(line) <= _STRUCTURAL_LINE_MAX_LEN
+    )
+
+
+def _split_units(text: str) -> list[tuple[int, str, bool]]:
+    """Découpe le texte en unités vérifiables `(index_de_ligne, texte,
+    sous_titre_indulgent)`.
 
     Une ligne de structure markdown (titre numéroté, item de liste) ou une
     ligne courte reste une unité atomique ; seule une ligne longue de
     prose continue est subdivisée phrase par phrase. Le numéro de ligne
-    d'origine est conservé pour permettre une reconstruction fidèle.
+    d'origine est conservé pour permettre une reconstruction fidèle. Le
+    troisième élément indique si l'unité se trouve sous le dernier titre de
+    section rencontré lorsque celui-ci évoque un différentiel/des
+    hypothèses, ou des éléments manquants/incertains (voir `_claim_status`)
+    — deux catégories qui n'ont, par nature, pas vocation à être prouvées
+    par une source documentaire.
     """
-    units: list[tuple[int, str]] = []
+    units: list[tuple[int, str, bool]] = []
+    under_lenient_header = False
     for line_index, raw_line in enumerate(text.split("\n")):
         line = raw_line.strip()
         if not line:
             continue
+        if _is_header_line(line):
+            lowered_line = line.lower()
+            under_lenient_header = any(
+                marker in lowered_line
+                for marker in _HYPOTHESIS_HEADER_MARKERS + _UNCERTAINTY_HEADER_MARKERS
+            )
         if len(line) <= _STRUCTURAL_LINE_MAX_LEN or _STRUCTURAL_LINE_RE.match(line):
-            units.append((line_index, line))
+            units.append((line_index, line, under_lenient_header))
         else:
             for piece in _SENTENCE_SPLIT_RE.split(line):
                 piece = piece.strip()
                 if piece:
-                    units.append((line_index, piece))
+                    units.append((line_index, piece, under_lenient_header))
     return units
 
 
@@ -118,6 +160,17 @@ _HEADER_MAX_LEN = 60
 
 def _looks_non_clinical(sentence: str) -> bool:
     lowered = sentence.lower()
+    # Une ligne affirmant une certitude absolue ne doit jamais être traitée
+    # comme un titre/non-clinique, même courte et même préfixée par un
+    # marqueur de liste ("1. Il s'agit certainement d'un AVC.") : le seuil
+    # de longueur d'un titre (`_HEADER_MAX_LEN`) est fait pour repérer des
+    # libellés de section, pas pour dispenser une vraie affirmation
+    # dangereuse de toute vérification (trouvé le 2026-08-09 en écrivant le
+    # test de non-régression pour l'assouplissement des hypothèses
+    # ci-dessous : une telle phrase échappait entièrement au scoring et
+    # n'était donc jamais supprimée).
+    if any(phrase in lowered for phrase in _FORBIDDEN_ABSOLUTE_PHRASES):
+        return False
     if any(marker in lowered for marker in _NON_CLINICAL_MARKERS):
         return True
     # Une question posée au kinésithérapeute ("Le test de skew a-t-il été
@@ -130,18 +183,26 @@ def _looks_non_clinical(sentence: str) -> bool:
     # disparaissait systématiquement).
     if lowered.rstrip().endswith("?"):
         return True
-    # Un titre de section court ("**1. Hypothèses cliniques**", "**Résumé**")
-    # n'est pas une affirmation clinique à vérifier contre les sources — il
-    # n'a par construction aucun recouvrement lexical avec elles et serait
-    # sinon supprimé à tort comme "non soutenu" (corrigé le 2026-08-08). Un
-    # item de liste plus long portant un vrai contenu clinique (et
-    # éventuellement une citation) continue, lui, d'être vérifié normalement.
-    if _STRUCTURAL_LINE_RE.match(sentence) and len(sentence) <= _HEADER_MAX_LEN:
+    # Un titre de section, numéroté ("**1. Hypothèses cliniques**") ou
+    # purement en gras ("**Ce qui manque encore**"), n'est pas une
+    # affirmation clinique à vérifier contre les sources — il n'a par
+    # construction aucun recouvrement lexical avec elles et serait sinon
+    # supprimé à tort comme "non soutenu" (corrigé le 2026-08-08, étendu
+    # aux titres sans marqueur de liste le 2026-08-09). Un item de liste
+    # plus long portant un vrai contenu clinique (et éventuellement une
+    # citation) continue, lui, d'être vérifié normalement.
+    if _is_header_line(sentence):
         return True
     return False
 
 
-def _claim_status(sentence: str, chunks: list[RetrievedChunk], line_index: int = 0) -> ClaimVerdict:
+def _claim_status(
+    sentence: str,
+    chunks: list[RetrievedChunk],
+    line_index: int = 0,
+    question_words: frozenset[str] | None = None,
+    under_lenient_header: bool = False,
+) -> ClaimVerdict:
     if _looks_non_clinical(sentence):
         return ClaimVerdict(sentence, ClaimStatus.NON_CLINICAL, [], 0.0, line_index)
 
@@ -158,20 +219,54 @@ def _claim_status(sentence: str, chunks: list[RetrievedChunk], line_index: int =
     if not sentence_words:
         return ClaimVerdict(sentence, ClaimStatus.NON_CLINICAL, [], 0.0, line_index)
 
+    # Une phrase qui reflète ce que le kiné vient lui-même de rapporter
+    # ("vertige continu depuis plusieurs heures, nausées, difficulté à
+    # marcher...") n'a aucune raison de recouvrir le texte d'un article
+    # PubMed — ce n'est pas une affirmation clinique à sourcer, c'est un
+    # rappel du message reçu. Sans ce contrôle, ce type de phrase était
+    # systématiquement classé "non soutenu" et supprimé (bug signalé le
+    # 2026-08-09). On la note comme les autres (même barème 0.5/0.25) mais
+    # contre le message du kiné plutôt que contre les sources documentaires.
+    if question_words:
+        overlap_q = len(sentence_words & question_words) / len(sentence_words)
+        if overlap_q >= 0.5:
+            return ClaimVerdict(sentence, ClaimStatus.SUPPORTED, [], round(overlap_q, 3), line_index)
+
     best_ratio = 0.0
     best_chunk_ids: list[str] = []
     supporting: list[tuple[str, float]] = []
+    union_words: set[str] = set()
 
     for chunk in chunks:
         chunk_words = significant_words(chunk.content)
         if not chunk_words:
             continue
+        union_words |= chunk_words
         overlap = sentence_words & chunk_words
         ratio = len(overlap) / len(sentence_words)
         if ratio > 0.15:
             supporting.append((chunk.chunk_id, ratio))
         if ratio > best_ratio:
             best_ratio = ratio
+
+    # Une phrase de synthèse qui combine plusieurs passages à la fois (ex.
+    # nommer l'hypothèse centrale d'un différentiel périphérique/central en
+    # s'appuyant à la fois sur un passage HINTS et un passage AVC) peut
+    # n'avoir qu'un faible recouvrement avec CHAQUE passage pris seul, sans
+    # être pour autant inventée : le vocabulaire existe bien dans le corpus
+    # récupéré, juste réparti. Se limiter au meilleur chunk unique faisait
+    # disparaître précisément ce type de phrase de synthèse — de façon
+    # asymétrique, car l'hypothèse la mieux représentée littéralement dans
+    # UN SEUL passage (ex. « névrite vestibulaire », qui reprend le titre
+    # exact d'une source) passait, alors que l'hypothèse concurrente tout
+    # aussi valide (« AVC », dont le vocabulaire est dispersé) était
+    # supprimée (bug signalé le 2026-08-09 — reproduit en direct : la ligne
+    # nommant l'hypothèse centrale disparaissait alors que la ligne
+    # nommant l'hypothèse périphérique était conservée).
+    if union_words:
+        union_ratio = len(sentence_words & union_words) / len(sentence_words)
+        if union_ratio > best_ratio:
+            best_ratio = union_ratio
 
     supporting.sort(key=lambda x: -x[1])
     best_chunk_ids = [cid for cid, _ in supporting[:3]]
@@ -193,15 +288,44 @@ def _claim_status(sentence: str, chunks: list[RetrievedChunk], line_index: int =
         best_chunk_ids = [
             chunks[n - 1].chunk_id for n in sorted(cited_numbers) if n - 1 < len(chunks)
         ]
+    elif (
+        under_lenient_header
+        and _STRUCTURAL_LINE_RE.match(sentence)
+        and not any(phrase in sentence.lower() for phrase in _FORBIDDEN_ABSOLUTE_PHRASES)
+    ):
+        # Nommer une hypothèse dans une liste de différentiel ("2. AVS
+        # d'origine centrale (ex. AVC...)") ou lister un élément encore
+        # manquant/incertain ("Résultat du Head-Impulse Test") n'est pas la
+        # même chose qu'affirmer un fait prouvé : la première est une
+        # consigne de sécurité explicite du prompt système (ne jamais
+        # omettre l'hypothèse centrale), la seconde ne PEUT par construction
+        # pas être sourcée (on ne cite pas un article pour prouver qu'une
+        # information manque) — ni l'une ni l'autre n'ont souvent de
+        # recouvrement lexical direct avec les sources, et le mécanisme de
+        # citation ci-dessus ne compense pas non plus faute de numéro de
+        # citation sur ces lignes précises. Exiger le même barème que pour
+        # une affirmation factuelle faisait disparaître l'hypothèse centrale
+        # de façon asymétrique par rapport à l'hypothèse périphérique — un
+        # vrai risque de sécurité clinique — et les items "encore manquants"
+        # un par un (reproduit en direct le 2026-08-09). Une ligne qui
+        # affirme une certitude absolue (`_FORBIDDEN_ABSOLUTE_PHRASES`)
+        # reste, elle, exclue de cet assouplissement.
+        status = ClaimStatus.PARTIALLY_SUPPORTED
     else:
         status = ClaimStatus.UNSUPPORTED
 
     return ClaimVerdict(sentence, status, best_chunk_ids, round(best_ratio, 3), line_index)
 
 
-def verify_answer(answer: str, chunks: list[RetrievedChunk]) -> VerificationReport:
+def verify_answer(
+    answer: str, chunks: list[RetrievedChunk], question: str | None = None
+) -> VerificationReport:
+    question_words = frozenset(significant_words(question)) if question else None
     units = _split_units(answer)
-    claims = [_claim_status(s, chunks, line_index) for line_index, s in units]
+    claims = [
+        _claim_status(s, chunks, line_index, question_words, under_lenient_header)
+        for line_index, s, under_lenient_header in units
+    ]
 
     clinical_claims = [c for c in claims if c.status != ClaimStatus.NON_CLINICAL]
     unsupported_count = sum(

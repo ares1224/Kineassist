@@ -94,6 +94,19 @@ def test_finalize_answer_strips_unsupported_claims():
     assert "suffisamment d'éléments fiables" in result.content
 
 
+def test_finalize_answer_preserves_reported_fact_when_question_is_passed():
+    """Reproduction du bug signalé le 2026-08-09 : `finalize_answer` doit
+    transmettre la question du kiné à `verify_answer` pour qu'une phrase
+    reflétant simplement ce qu'il a rapporté ne soit pas supprimée faute de
+    recouvrement avec les sources documentaires.
+    """
+    passages = [_chunk("1", "Contenu documentaire sans rapport direct.")]
+    question = "Vertige continu depuis plusieurs heures, nausées, difficulté à marcher."
+    raw_answer = "Vertige continu depuis plusieurs heures, nausées, difficulté à marcher."
+    result = finalize_answer(raw_answer, passages, question)
+    assert "Vertige continu" in result.content
+
+
 def test_finalize_answer_strips_fabricated_citation_number():
     """Une citation [n] hors bornes (aucun passage n) doit être traitée
     comme une source fabriquée et supprimée, jamais affichée telle quelle.
